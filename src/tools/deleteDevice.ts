@@ -9,11 +9,11 @@ export function registerDeleteDeviceTool(server: McpServer) {
       title: "Delete Device",
       description: "Delete a device",
       inputSchema: {
-        device: z.string(),
+        instanceId: z.string(),
       },
     },
-    async ({ device }: { device: string }) => {
-      const d = await corellium.device(device);
+    async ({ instanceId }: { instanceId: string }) => {
+      const d = await corellium.device(instanceId);
       await d.delete();
       return {
         content: [{ type: "text", text: JSON.stringify(d) }]
