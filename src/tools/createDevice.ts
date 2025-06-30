@@ -1,6 +1,6 @@
-import { corellium } from '../corellium';
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { corellium } from '../corellium';
 
 export function registerCreateDeviceTool(server: McpServer) {
   server.registerTool(

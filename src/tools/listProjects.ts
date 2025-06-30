@@ -1,5 +1,5 @@
-import { corellium } from '../corellium';
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { corellium } from '../corellium';
 
 export function registerListProjectsTool(server: McpServer) {
   server.registerTool(
