@@ -9,9 +9,14 @@ const server = new McpServer({
   version: "1.0.0"
 });
 
-const corellium = new Corellium('777d0558169f925ab2c8.dfbd90922bfba53dc15e233fa65be9423c45172a31e8e89b538cdba2053a11e9d3bbd61aaa07860b69d9549383d97743d4930e06b4e0c43429d326e604261a5a', {
-  // Optional: Set the API URL to use a different Corellium instance
-  endpoint: 'https://dthagardent6.corellium.dev',
+const CORELLIUM_API_KEY = process.env.CORELLIUM_API_KEY || '';
+const CORELLIUM_API_HOST = process.env.CORELLIUM_API_HOST || '';
+
+const maskKey = (key: string) => key ? key.slice(0, 4) + '...' + key.slice(-4) : '';
+console.error(`Starting server with API key ${maskKey(CORELLIUM_API_KEY)} on host ${CORELLIUM_API_HOST}`);
+
+const corellium = new Corellium(CORELLIUM_API_KEY, {
+  endpoint: CORELLIUM_API_HOST,
 });
 
 server.registerTool("get-projects",
