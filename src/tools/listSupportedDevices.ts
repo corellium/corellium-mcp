@@ -18,7 +18,7 @@ export function registerListSupportedDevicesTool(server: McpServer) {
       const now = Date.now();
       if (cachedSupportedDevices && (now - cacheTimestamp < CACHE_DURATION_MS)) {
         return {
-          content: [{ type: "text", text: JSON.stringify(cachedSupportedDevices) }]
+          content: [{ type: "text", text: JSON.stringify(filterSupportedDevices(cachedSupportedDevices)) }]
         };
       }
       const url = `${CORELLIUM_API_HOST}/api/v1/supported`;
@@ -30,8 +30,20 @@ export function registerListSupportedDevicesTool(server: McpServer) {
       cachedSupportedDevices = response.data;
       cacheTimestamp = now;
       return {
-        content: [{ type: "text", text: JSON.stringify(cachedSupportedDevices) }]
+        content: [{ type: "text", text: JSON.stringify(await filterSupportedDevices(cachedSupportedDevices)) }]
       };
     }
   );
-} 
+}
+
+async function filterSupportedDevices(devices: any) {
+  const filteredDevices = devices.map((device: any) => {
+    return {
+      name: device.name,
+      description: device.description,
+      flavor: device.flavor,
+      type: device.type,
+    };
+  });
+  return filteredDevices;
+}
