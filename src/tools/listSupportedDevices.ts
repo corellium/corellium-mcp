@@ -36,13 +36,33 @@ export function registerListSupportedDevicesTool(server: McpServer) {
   );
 }
 
+type SoftwareVersion = {
+  version: string;
+  buildId: string;
+  ipsw: string;
+}
+
 async function filterSupportedDevices(devices: any) {
   const filteredDevices = devices.map((device: any) => {
+    let softwareversions: SoftwareVersion[] = [];
+    if (device.firmwares > 0) {
+      device.firmwares.forEach((firmware: any) => {
+        softwareversions.push({
+          version: firmware.version,
+          buildId: firmware.buildid,
+          ipsw: firmware.md5sum,
+        });
+      });
+    }
+    const category = device.type === 'ios' ? 'Apple' : 'Android'
     return {
+      category: category,
       name: device.name,
       description: device.description,
       flavor: device.flavor,
       type: device.type,
+      versions: softwareversions,
+      ipsw: device.ipsw,
     };
   });
   return filteredDevices;
