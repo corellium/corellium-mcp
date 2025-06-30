@@ -1,8 +1,8 @@
 {
   "scripts": {
-    "start": "tsx index.ts",
+    "start": "tsx src/index.ts",
     "build": "tsc",
-    "dev": "tsx index.ts"
+    "dev": "tsx src/index.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.7",

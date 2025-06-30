@@ -2,9 +2,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import "./config";
 import "./corellium";
-import { registerGetProjectsTool } from "./tools/getProjects";
-import { registerAddTool } from "./tools/add";
-import { registerGreetingResource } from "./resources/greeting";
+import { registerCreateDeviceTool } from "./tools/createDevice";
+import { registerListProjectsTool } from "./tools/listProjects";
 
 // Create an MCP server
 const server = new McpServer({
@@ -13,11 +12,8 @@ const server = new McpServer({
 });
 
 // Register tools
-registerGetProjectsTool(server);
-registerAddTool(server);
-
-// Register resources
-registerGreetingResource(server);
+registerCreateDeviceTool(server);
+registerListProjectsTool(server);
 
 // Start receiving messages on stdin and sending messages on stdout
 const transport = new StdioServerTransport();
