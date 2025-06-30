@@ -13,19 +13,22 @@ export function registerCreateDeviceTool(server: McpServer) {
         name: z.string(),
         flavor: z.string(),
         os: z.string(),
+        osbuild: z.string(),
+        origFwPackageUrl: z.string(),
       },
     },
-    async ({ project, name, flavor, os, ipsw_md5 }: { project: string, name: string, flavor: string, os: string }) => {
+    async ({ project, name, flavor, os, osbuild, origFwPackageUrl }: { project: string, name: string, flavor: string, os: string, osbuild: string, origFwPackageUrl: string }) => {
       const device = await corellium.devices.create({
         project: project,
         name: name,
         flavor: flavor,
         os: os,
-        ipsw_md5: ipsw_md5,
+        osbuild: osbuild,
+        fwpackage: origFwPackageUrl,
       });
       return {
         content: [{ type: "text", text: JSON.stringify(device) }]
       };
     }
   );
-} 
+}

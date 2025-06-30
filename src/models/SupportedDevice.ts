@@ -1,6 +1,6 @@
 // SupportedDevice schema for Corellium MCP
 
-export interface Firmware {
+export type Firmware = {
   metadata: any | null;
   firmware_assets: string[];
   filename: string;
@@ -19,13 +19,13 @@ export interface Firmware {
   springboardSnapshot?: boolean;
 }
 
-export interface Quotas {
+export type Quotas = {
   cores: number;
   cpus: number;
   [key: string]: number;
 }
 
-export interface SupportedDevice {
+export type SupportedDevice = {
   type: string;
   name: string;
   flavor: string;
