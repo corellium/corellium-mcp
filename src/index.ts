@@ -15,6 +15,7 @@ tools.registerCreateDeviceTool(server);
 tools.registerDeleteDeviceTool(server);
 tools.registerListProjectsTool(server);
 tools.registerListDevicesTool(server);
+tools.registerListSupportedDevicesTool(server);
 
 // Start receiving messages on stdin and sending messages on stdout
 const transport = new StdioServerTransport();
