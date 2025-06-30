@@ -1,8 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import * as tools from "./tools";
 import "./config";
 import "./corellium";
-import * as tools from "./tools";
 
 // Create an MCP server
 const server = new McpServer({
