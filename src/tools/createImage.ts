@@ -12,16 +12,19 @@ export function registerCreateImageTool(server: McpServer) {
     {
       title: "Create Image",
       description: `Create a new image (kernel, ramdisk, etc.) in Corellium.
-      Optionally upload a file (e.g. a wordlist for a MATRIX assessment).
-      Wordlists must be associated with a device.
-      Wordlists are plain text files of type "mast-wordlist".
-      Wordlists must be given a name with the name parameter, e.g. "wordlist.txt".
-      Wordlists must be given a name without spaces and special characters.
-      Must use the full path to the file on the local machine.
-      If the instance is required and not specified, then prompt the user for the instance ID.
-      Allowed image types are mast-wordlist|fwbinary┃kernel┃devicetree┃ramdisk┃loaderfile┃sepfw┃seprom┃bootrom┃llb┃iboot┃ibootdata┃fwpackage┃partition┃backup.`,
+      ⚠️ Note: This tool is NOT for uploading application files (such as IPA or APK files).
+      To upload an app (e.g., "Upload my Cafe app"), use the upload-file tool instead.
+
+      Use this tool to create a new image in Corellium, such as a kernel, ramdisk, device tree, or wordlist for MATRIX assessments.
+      Allowed image types: mast-wordlist, fwbinary, kernel, devicetree, ramdisk, loaderfile, sepfw, seprom, bootrom, llb, iboot, ibootdata, fwpackage, partition, backup.
+
+      - Wordlists must be associated with a device and be plain text files of type "mast-wordlist".
+      - Wordlists must be named without spaces or special characters.
+      - Must use the full path to the file on the local machine.
+      - If the instance is required and not specified, prompt the user for the instance ID.
+      `,
       inputSchema: {
-        type: z.string().describe("Image type (required). Allowed image types are `fwbinary`, `kernel`, `devicetree`, `ramdisk`, `loaderfile`, `sepfw`, `seprom`, `bootrom`, `llb`, `iboot`, `ibootdata`, `fwpackage`, `partition`, and `backup`."),
+        type: z.string().describe("Image type (required). Allowed image types are `mast-wordlist`, `fwbinary`, `kernel`, `devicetree`, `ramdisk`, `loaderfile`, `sepfw`, `seprom`, `bootrom`, `llb`, `iboot`, `ibootdata`, `fwpackage`, `partition`, and `backup`."),
         encoding: z.string().describe("How the file is stored (allowed: plain)"),
         name: z.string().describe("Image name"),
         file: z.string().describe("Local path to the file to upload (optional). Must use the full path to the file on the local machine."),
@@ -53,7 +56,7 @@ export function registerCreateImageTool(server: McpServer) {
       } catch (error: any) {
         console.error(error);
         return {
-          content: [{ type: "text", text: JSON.stringify(error.message) }]
+          content: [{ success: false, type: "text", text: JSON.stringify(error.message) }]
         };
       }
     }

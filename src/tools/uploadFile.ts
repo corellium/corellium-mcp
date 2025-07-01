@@ -3,13 +3,18 @@ import { z } from 'zod';
 import fs from 'fs';
 import axios from 'axios';
 import { CORELLIUM_API_HOST, CORELLIUM_API_KEY } from '../config';
+import path from 'path';
 
 export function registerUploadFileTool(server: McpServer) {
   server.registerTool(
     'upload-file',
     {
       title: 'Upload File',
-      description: 'Upload a file to the device. The localPath must be the full path to the file on the local machine.',
+      description: `Upload a file to a device.
+      
+      ⚠️ Note: This tool is intended for uploading application files (such as IPA or APK files) or other files directly to a device.
+      Do NOT use this tool to upload images like kernel, ramdisk, device tree, or wordlists for MATRIX assessments—instead, use the create-image tool for those.
+      The localPath must be the full path to the file on the local machine. The devicePath must be a valid path on the device (e.g. /tmp/app.ipa). This tool validates the local file and provides detailed error feedback.`,
       inputSchema: {
         instanceId: z
           .string()
@@ -26,6 +31,19 @@ export function registerUploadFileTool(server: McpServer) {
     },
     async ({ instanceId, devicePath, localPath }: { instanceId: string; devicePath: string; localPath: string }) => {
       try {
+        // Validate that the local file exists and is a file
+        if (!fs.existsSync(localPath) || !fs.statSync(localPath).isFile()) {
+          return {
+            content: [{
+              type: 'text',
+              text: JSON.stringify({
+                success: false,
+                error: `Local file does not exist or is not a file: ${localPath}`,
+              }),
+            }],
+          };
+        }
+
         // Construct the API endpoint
         const url = `${CORELLIUM_API_HOST}/api/v1/instances/${instanceId}/agent/v1/file/device/${encodeURIComponent(devicePath)}`;
 
@@ -37,11 +55,31 @@ export function registerUploadFileTool(server: McpServer) {
           },
         });
         return {
-          content: [{ type: "text", text: JSON.stringify("File uploaded successfully") }]
+          content: [{
+            type: 'text',
+            text: JSON.stringify({
+              success: true,
+              message: `File uploaded successfully to ${devicePath} on instance ${instanceId}`,
+              devicePath,
+              instanceId,
+              fileName: path.basename(localPath),
+            }),
+          }],
         };
       } catch (error: any) {
+        // Extract error details if available
+        let errorMsg = error.message;
+        if (error.response) {
+          errorMsg = `HTTP ${error.response.status}: ${JSON.stringify(error.response.data)}`;
+        }
         return {
-          content: [{ type: 'text', text: JSON.stringify(error.message) }],
+          content: [{
+            type: 'text',
+            text: JSON.stringify({
+              success: false,
+              error: `Failed to upload file: ${errorMsg}`,
+            }),
+          }],
         };
       }
     }

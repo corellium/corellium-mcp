@@ -7,8 +7,12 @@ export function registerInstallAppTool(server: McpServer) {
     'install-app',
     {
       title: 'Install App',
-      description:
-        'Install an app on the device. The app must already be uploaded to the device. E.g. using the upload-file tool.',
+      description: `Install an app on the device.
+      The app must already be uploaded to the device. E.g. using the upload-file tool.
+      Path must be a valid path on the device. E.g. /tmp/app.ipa
+      The app must be a valid IPA file.
+      The app must be a valid APK file.
+      `,
       inputSchema: {
         instanceId: z
           .string()
@@ -26,6 +30,7 @@ export function registerInstallAppTool(server: McpServer) {
           content: [{ type: 'text', text: JSON.stringify('App uploaded successfully') }],
         };
       } catch (error: any) {
+        console.error(error);
         return {
           content: [{ type: 'text', text: JSON.stringify(error.message) }],
         };

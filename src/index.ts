@@ -18,10 +18,12 @@ tools.registerCreateProjectTool(server);
 tools.registerDeleteDeviceTool(server);
 tools.registerDeleteProjectTool(server);
 tools.registerInstallAppTool(server);
+tools.registerListAppsTool(server);
 tools.registerListProjectsTool(server);
 tools.registerListDevicesTool(server);
 tools.registerListSupportedDevicesTool(server);
 tools.registerListSupportedFirmwaresTool(server);
+tools.registerUploadFileTool(server);
 
 // Start receiving messages on stdin and sending messages on stdout
 const transport = new StdioServerTransport();
