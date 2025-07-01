@@ -8,6 +8,10 @@ import './corellium';
 const server = new McpServer({
   name: 'corellium-mcp',
   version: '1.0.0',
+  capabilities: {
+    logging: {},
+    tools: {},
+  },
 });
 
 // Register tools
