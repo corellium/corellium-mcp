@@ -15,7 +15,7 @@ export function registerListSupportedDevicesTool(server: McpServer) {
     "list-supported-devices",
     {
       title: "List Supported Devices",
-      description: "List all supported devices (without firmware details)",
+      description: "List all supported devices (without firmware details). Supported categories are: apple, android, or all",
       inputSchema: {
         category: z.string(),
       },
