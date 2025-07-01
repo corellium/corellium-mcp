@@ -10,6 +10,7 @@ import { registerListProjectsTool } from './listProjects';
 import { registerListSupportedDevicesTool, registerListSupportedFirmwaresTool } from './listSupported';
 import { registerInstallAppTool } from './installApp';
 import { registerUploadFileTool } from './uploadFile';
+import { registerUnlockDeviceTool } from './unlockDevice';
 
 export {
   registerCreateAssessmentTool,
@@ -25,4 +26,5 @@ export {
   registerListSupportedDevicesTool,
   registerListSupportedFirmwaresTool,
   registerUploadFileTool,
+  registerUnlockDeviceTool,
 };

@@ -23,7 +23,7 @@ export function registerCreateAssessmentTool(server: McpServer) {
         const device = await corellium.device(instanceId);
         const matrix = await device.matrix.run({
           bundleId: bundleId,
-          keywords: wordlistId ? [wordlistId] : undefined,
+          keywords: wordlistId ? [wordlistId] : undefined
         });
         return {
           content: [{ type: 'text', text: JSON.stringify(matrix) }],

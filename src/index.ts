@@ -24,6 +24,7 @@ tools.registerListDevicesTool(server);
 tools.registerListSupportedDevicesTool(server);
 tools.registerListSupportedFirmwaresTool(server);
 tools.registerUploadFileTool(server);
+tools.registerUnlockDeviceTool(server);
 
 // Start receiving messages on stdin and sending messages on stdout
 const transport = new StdioServerTransport();
