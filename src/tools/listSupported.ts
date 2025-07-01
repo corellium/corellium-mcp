@@ -13,7 +13,6 @@ const CACHE_DURATION_MS = 5 * 60 * 1000; // 5 minutes
 type supportedDeviceSchema = z.infer<typeof supportedDeviceSchema>;
 
 const supportedDeviceSchema = z.object({
-  content: z.array(z.any()),
   result: z.array(
     z.object({
       name: z.string(),
@@ -21,11 +20,11 @@ const supportedDeviceSchema = z.object({
       flavor: z.string(),
       type: z.string(),
       model: z.string(),
-      boardConfig: z.string(),
-      platform: z.string(),
-      cpid: z.string(),
-      bdid: z.string(),
-      ipsw: z.string(),
+      boardConfig: z.string().optional(),
+      platform: z.string().optional(),
+      cpid: z.number().optional(),
+      bdid: z.number().optional(),
+      ipsw: z.string().optional(),
     })
   ),
 });
@@ -45,7 +44,7 @@ export function registerListSupportedDevicesTool(server: McpServer) {
     async ({ type }: { type: string }) => {
       const now = Date.now();
       if (cachedSupportedDevices && now - cacheTimestamp < CACHE_DURATION_MS) {
-        return { content: [], result: cachedSupportedDevices };
+        return { content: [], structuredContent: { result: cachedSupportedDevices } };
       }
       const url = `${CORELLIUM_API_HOST}/api/v1/supported`;
       const response = await axios.get(url, {
@@ -55,24 +54,24 @@ export function registerListSupportedDevicesTool(server: McpServer) {
       });
       cachedSupportedDevices = await filterSupportedDevices(type, response.data);
       cacheTimestamp = now;
-      return { content: [], result: cachedSupportedDevices };
+      return { content: [], structuredContent: { result: cachedSupportedDevices } };
     }
   );
 }
 
-type supportedFrimwareSchema = z.infer<typeof supportedFrimwareSchema>;
+type supportedFirmwareSchema = z.infer<typeof supportedFirmwareSchema>;
 
-const supportedFrimwareSchema = z.object({
-  content: z.array(z.any()),
+const supportedFirmwareSchema = z.object({
   result: z.array(
     z.object({
+      type: z.string(),
       os: z.string(),
       osbuild: z.string(),
       origFwPackageUrl: z.string(),
       filename: z.string(),
       url: z.string(),
       releasedate: z.string(),
-      rooted: z.boolean(),
+      rooted: z.boolean().nullable(),
     })
   ),
 });
@@ -86,7 +85,7 @@ export function registerListSupportedFirmwaresTool(server: McpServer) {
       inputSchema: {
         device: z.string(), // flavor or model
       },
-      outputSchema: supportedFrimwareSchema.shape,
+      outputSchema: supportedFirmwareSchema.shape,
     },
     async ({ device }: { device: string }) => {
       const now = Date.now();
@@ -101,7 +100,7 @@ export function registerListSupportedFirmwaresTool(server: McpServer) {
         cacheTimestamp = now;
       }
       const firmwares = await getFirmwaresForDevice(device, cachedSupportedDevices);
-      return { content: [], result: firmwares };
+      return { content: [], structuredContent: { result: firmwares } };
     }
   );
 }
