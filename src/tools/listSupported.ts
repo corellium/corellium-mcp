@@ -17,10 +17,10 @@ export function registerListSupportedDevicesTool(server: McpServer) {
       title: "List Supported Devices",
       description: "List all supported devices (without firmware details). Supported categories are: apple, android, or all",
       inputSchema: {
-        category: z.string(),
+        type: z.string().describe('ios or android'),
       },
     },
-    async ({ category }: { category: string }) => {
+    async ({ type }: { type: string }) => {
       const now = Date.now();
       if (cachedSupportedDevices && (now - cacheTimestamp < CACHE_DURATION_MS)) {
         return {
@@ -33,7 +33,7 @@ export function registerListSupportedDevicesTool(server: McpServer) {
           Authorization: `Bearer ${CORELLIUM_API_KEY}`,
         },
       });
-      cachedSupportedDevices = await filterSupportedDevices(category, response.data);
+      cachedSupportedDevices = await filterSupportedDevices(type, response.data);
       cacheTimestamp = now;
       return {
         content: [{ type: "text", text: JSON.stringify(cachedSupportedDevices) }]
@@ -79,12 +79,8 @@ type SoftwareVersion = {
 }
 
 // Returns device info without firmware details
-async function filterSupportedDevices(category = 'apple', devices: SupportedDevice[]) {
-  if (category === 'apple') {
-    devices = devices.filter((device: SupportedDevice) => device.type === 'ios');
-  } else if (category === 'android') {
-    devices = devices.filter((device: SupportedDevice) => device.type === 'android');
-  }
+async function filterSupportedDevices(type = 'ios', devices: SupportedDevice[]) {
+    devices = devices.filter((device: SupportedDevice) => device.type === type);
   const filteredDevices = devices.map((device: SupportedDevice) => {
     return {
       name: device.name,
