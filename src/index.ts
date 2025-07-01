@@ -11,10 +11,12 @@ const server = new McpServer({
 });
 
 // Register tools
+tools.registerCreateAssessmentTool(server);
 tools.registerCreateDeviceTool(server);
 tools.registerCreateProjectTool(server);
 tools.registerDeleteDeviceTool(server);
 tools.registerDeleteProjectTool(server);
+tools.registerInstallAppTool(server);
 tools.registerListProjectsTool(server);
 tools.registerListDevicesTool(server);
 tools.registerListSupportedDevicesTool(server);
