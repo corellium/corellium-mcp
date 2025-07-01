@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { corellium } from '../corellium';
+import { CORELLIUM_API_HOST, CORELLIUM_API_KEY } from '../config';
+import axios from 'axios';
 
 export function registerCreateAssessmentTool(server: McpServer) {
   server.registerTool(
@@ -20,13 +21,19 @@ export function registerCreateAssessmentTool(server: McpServer) {
     },
     async ({ instanceId, bundleId, wordlistId }: { instanceId: string, bundleId: string, wordlistId?: string }) => {
       try {
-        const device = await corellium.device(instanceId);
-        const matrix = await device.matrix.run({
-          bundleId: bundleId,
-          keywords: wordlistId ? [wordlistId] : undefined
+        const url = `${CORELLIUM_API_HOST}/api/v1/services/matrix/${instanceId}/assessments`;
+        const form = new FormData();
+        form.append("instanceId", instanceId);
+        form.append("bundleId", bundleId);
+        if (wordlistId) { form.append("wordlistId", wordlistId); }
+        const response = await axios.post(url, form, {
+          headers: {
+            Authorization: `Bearer ${CORELLIUM_API_KEY}`,
+            'Content-Type': 'application/json',
+          },
         });
         return {
-          content: [{ type: 'text', text: JSON.stringify(matrix) }],
+          content: [{ type: 'text', text: JSON.stringify(response.data) }],
         };
       } catch (error: any) {
         console.error(error);
