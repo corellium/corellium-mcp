@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "corellium": {
+      "command": "npx",
+      "args": [
+        "tsx",
+        "src/index.ts"
+      ],
+      "env": {},
+      "type": "stdio"
+    }
+  }
+}
