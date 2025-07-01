@@ -2,6 +2,6 @@ import { registerCreateDeviceTool } from "./createDevice";
 import { registerDeleteDeviceTool } from "./deleteDevice";
 import { registerListDevicesTool } from "./listDevices";
 import { registerListProjectsTool } from "./listProjects";
-import { registerListSupportedDevicesTool } from "./listSupportedDevices";
+import { registerListSupportedDevicesTool, registerListSupportedFirmwaresTool } from "./listSupported";
 
-export { registerCreateDeviceTool, registerDeleteDeviceTool, registerListDevicesTool, registerListProjectsTool, registerListSupportedDevicesTool };
+export { registerCreateDeviceTool, registerDeleteDeviceTool, registerListDevicesTool, registerListProjectsTool, registerListSupportedDevicesTool, registerListSupportedFirmwaresTool };

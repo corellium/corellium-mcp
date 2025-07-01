@@ -15,7 +15,7 @@ export function registerListSupportedDevicesTool(server: McpServer) {
     "list-supported-devices",
     {
       title: "List Supported Devices",
-      description: "List all supported devices",
+      description: "List all supported devices (without firmware details)",
       inputSchema: {
         category: z.string(),
       },
@@ -42,18 +42,43 @@ export function registerListSupportedDevicesTool(server: McpServer) {
   );
 }
 
+export function registerListSupportedFirmwaresTool(server: McpServer) {
+  server.registerTool(
+    "list-supported-firmwares",
+    {
+      title: "List Supported Firmwares",
+      description: "List all supported firmwares for a given device (by flavor or model)",
+      inputSchema: {
+        device: z.string(), // flavor or model
+      },
+    },
+    async ({ device }: { device: string }) => {
+      const now = Date.now();
+      if (!cachedSupportedDevices || (now - cacheTimestamp >= CACHE_DURATION_MS)) {
+        const url = `${CORELLIUM_API_HOST}/api/v1/supported`;
+        const response = await axios.get(url, {
+          headers: {
+            Authorization: `Bearer ${CORELLIUM_API_KEY}`,
+          },
+        });
+        cachedSupportedDevices = response.data;
+        cacheTimestamp = now;
+      }
+      const firmwares = await getFirmwaresForDevice(device, cachedSupportedDevices);
+      return {
+        content: [{ type: "text", text: JSON.stringify(firmwares) }]
+      };
+    }
+  );
+}
+
 type SoftwareVersion = {
   os: string;
   osbuild: string;
   origFwPackageUrl: string;
 }
 
-// TODO: Need a way to get the firmwares in a seperate step, since there is so much
-// data to process with the retruned reesults.
-// Prompt:
-// 
-// list me corellium devices in the apple category.
-// Create me an iphone 15 pro.
+// Returns device info without firmware details
 async function filterSupportedDevices(category = 'apple', devices: SupportedDevice[]) {
   if (category === 'apple') {
     devices = devices.filter((device: SupportedDevice) => device.type === 'ios');
@@ -61,27 +86,33 @@ async function filterSupportedDevices(category = 'apple', devices: SupportedDevi
     devices = devices.filter((device: SupportedDevice) => device.type === 'android');
   }
   const filteredDevices = devices.map((device: SupportedDevice) => {
-    let softwareversions: SoftwareVersion[] = [];
-    if (device.firmwares.length > 0) {
-      device.firmwares.forEach((firmware: Firmware) => {
-        if (firmware.version >= '16.0') {
-          return;
-        }
-        softwareversions.push({
-          os: firmware.version,
-          osbuild: firmware.buildid,
-          origFwPackageUrl: firmware.orig_url,
-        });
-      });
-    }
     return {
       name: device.name,
       description: device.description,
       flavor: device.flavor,
       type: device.type,
-      versions: softwareversions,
+      model: device.model,
+      boardConfig: device.boardConfig,
+      platform: device.platform,
+      cpid: device.cpid,
+      bdid: device.bdid,
       ipsw: device.ipsw,
     };
   });
   return filteredDevices;
+}
+
+// Returns firmware info for a given device (by flavor or model)
+async function getFirmwaresForDevice(deviceIdentifier: string, devices: SupportedDevice[]) {
+  const device = devices.find((d: SupportedDevice) => d.flavor === deviceIdentifier || d.model === deviceIdentifier);
+  if (!device) return [];
+  return (device.firmwares || []).map((firmware: Firmware) => ({
+    os: firmware.version,
+    osbuild: firmware.buildid,
+    origFwPackageUrl: firmware.orig_url,
+    filename: firmware.filename,
+    url: firmware.url,
+    releasedate: firmware.releasedate,
+    rooted: firmware.rooted,
+  }));
 }
