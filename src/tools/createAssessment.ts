@@ -8,8 +8,10 @@ export function registerCreateAssessmentTool(server: McpServer) {
     'create-assessment',
     {
       title: 'Create Assessment',
-      description:
-        'Create a new assessment (a MATRIX report). A device must be created before an assessment can be created.',
+      description: `
+      Create a new assessment (a MATRIX report). A device must be created before an assessment can be created.
+      The bundle ID is the bundle ID of the app to assess. You can fine the bundle ID by calling the 'list-apps' tool.
+      `,
       inputSchema: {
         instanceId: z.string().describe('The instance ID of the device to assess. Must be a valid instance ID.'),
         bundleId: z.string().describe('The bundle to use for the assessment. Must be a valid bundle ID. E.g. `com.android.egg`.'),
