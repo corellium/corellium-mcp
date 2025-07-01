@@ -100,9 +100,11 @@ async function filterSupportedDevices(type = 'ios', devices: SupportedDevice[]) 
 
 // Returns firmware info for a given device (by flavor or model)
 async function getFirmwaresForDevice(deviceIdentifier: string, devices: SupportedDevice[]) {
-  const device = devices.find((d: SupportedDevice) => d.flavor === deviceIdentifier || d.model === deviceIdentifier);
+  const device = devices.find((d) => d.flavor === deviceIdentifier || d.model === deviceIdentifier);
   if (!device) return [];
-  return (device.firmwares || []).map((firmware: Firmware) => ({
+  return (device.firmwares || [])
+    .map((firmware) => ({
+    type: device.type,
     os: firmware.version,
     osbuild: firmware.buildid,
     origFwPackageUrl: firmware.orig_url,
@@ -110,5 +112,12 @@ async function getFirmwaresForDevice(deviceIdentifier: string, devices: Supporte
     url: firmware.url,
     releasedate: firmware.releasedate,
     rooted: firmware.rooted,
-  }));
+  })).filter(fw => {
+    // Temporary so we don't have to worry about downloading extra firmwares on this domain
+             if (fw.type === 'ios') {
+                return ['22F76', '22F75', '22E252', '22E240', '22E239'].includes(fw.osbuild);
+             } else {
+               return true
+             }
+  })
 }
