@@ -37,7 +37,7 @@ export function registerUploadFileTool(server: McpServer) {
           },
         });
         return {
-          content: [{ type: 'text', text: JSON.stringify('App uploaded successfully') }],
+          content: [{ type: "text", text: JSON.stringify("File uploaded successfully") }]
         };
       } catch (error: any) {
         return {

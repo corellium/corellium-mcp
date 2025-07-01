@@ -1,5 +1,6 @@
 import { registerCreateAssessmentTool } from './createAssessment';
 import { registerCreateDeviceTool } from './createDevice';
+import { registerCreateImageTool } from "./createImage";
 import { registerCreateProjectTool } from './createProject';
 import { registerDeleteDeviceTool } from './deleteDevice';
 import { registerDeleteProjectTool } from './deleteProject';
@@ -12,6 +13,7 @@ import { registerUploadFileTool } from './uploadFile';
 export {
   registerCreateAssessmentTool,
   registerCreateDeviceTool,
+  registerCreateImageTool,
   registerCreateProjectTool,
   registerDeleteDeviceTool,
   registerDeleteProjectTool,

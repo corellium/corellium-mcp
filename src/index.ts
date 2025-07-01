@@ -13,6 +13,7 @@ const server = new McpServer({
 // Register tools
 tools.registerCreateAssessmentTool(server);
 tools.registerCreateDeviceTool(server);
+tools.registerCreateImageTool(server);
 tools.registerCreateProjectTool(server);
 tools.registerDeleteDeviceTool(server);
 tools.registerDeleteProjectTool(server);
