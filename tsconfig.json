@@ -16,16 +16,9 @@
     "skipLibCheck": true,
     "baseUrl": ".",
     "paths": {
-      "pkce-challenge": [
-        "node_modules/pkce-challenge/dist/index.node"
-      ]
+      "pkce-challenge": ["node_modules/pkce-challenge/dist/index.node"]
     }
   },
-  "include": [
-    "src/**/*"
-  ],
-  "exclude": [
-    "node_modules",
-    "dist"
-  ]
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"]
 }

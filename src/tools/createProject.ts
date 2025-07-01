@@ -1,13 +1,13 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { corellium } from '../corellium';
-import { z } from "zod";
+import { z } from 'zod';
 
 export function registerCreateProjectTool(server: McpServer) {
   server.registerTool(
-    "create-project",
+    'create-project',
     {
-      title: "Create Project",
-      description: "Create a new project",
+      title: 'Create Project',
+      description: 'Create a new project',
       inputSchema: {
         name: z.string(),
       },
@@ -17,8 +17,8 @@ export function registerCreateProjectTool(server: McpServer) {
         name: name,
       });
       return {
-        content: [{ type: "text", text: JSON.stringify(project) }]
+        content: [{ type: 'text', text: JSON.stringify(project) }],
       };
     }
   );
-} 
+}

@@ -1,13 +1,13 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import * as tools from "./tools";
-import "./config";
-import "./corellium";
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import * as tools from './tools';
+import './config';
+import './corellium';
 
 // Create an MCP server
 const server = new McpServer({
-  name: "corellium-mcp",
-  version: "1.0.0"
+  name: 'corellium-mcp',
+  version: '1.0.0',
 });
 
 // Register tools

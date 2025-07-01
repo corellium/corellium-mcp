@@ -17,13 +17,13 @@ export type Firmware = {
   rooted: boolean | null;
   orig_url: string;
   springboardSnapshot?: boolean;
-}
+};
 
 export type Quotas = {
   cores: number;
   cpus: number;
   [key: string]: number;
-}
+};
 
 export type SupportedDevice = {
   type: string;
@@ -39,4 +39,4 @@ export type SupportedDevice = {
   peripherals?: boolean;
   quotas?: Quotas;
   [key: string]: any;
-} 
+};

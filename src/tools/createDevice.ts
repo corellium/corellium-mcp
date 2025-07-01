@@ -1,13 +1,13 @@
-import { z } from "zod";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from 'zod';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { corellium } from '../corellium';
 
 export function registerCreateDeviceTool(server: McpServer) {
   server.registerTool(
-    "create-device",
+    'create-device',
     {
-      title: "Create Device",
-      description: "Create a new device",
+      title: 'Create Device',
+      description: 'Create a new device',
       inputSchema: {
         project: z.string(),
         name: z.string(),
@@ -17,7 +17,21 @@ export function registerCreateDeviceTool(server: McpServer) {
         origFwPackageUrl: z.string(),
       },
     },
-    async ({ project, name, flavor, os, osbuild, origFwPackageUrl }: { project: string, name: string, flavor: string, os: string, osbuild: string, origFwPackageUrl: string }) => {
+    async ({
+      project,
+      name,
+      flavor,
+      os,
+      osbuild,
+      origFwPackageUrl,
+    }: {
+      project: string;
+      name: string;
+      flavor: string;
+      os: string;
+      osbuild: string;
+      origFwPackageUrl: string;
+    }) => {
       const device = await corellium.devices.create({
         project: project,
         name: name,
@@ -27,7 +41,7 @@ export function registerCreateDeviceTool(server: McpServer) {
         fwpackage: origFwPackageUrl,
       });
       return {
-        content: [{ type: "text", text: JSON.stringify(device) }]
+        content: [{ type: 'text', text: JSON.stringify(device) }],
       };
     }
   );

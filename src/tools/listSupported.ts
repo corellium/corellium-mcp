@@ -1,6 +1,6 @@
-import { z } from "zod";
+import { z } from 'zod';
 import axios from 'axios';
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CORELLIUM_API_KEY, CORELLIUM_API_HOST } from '../config';
 
 import type { SupportedDevice, Firmware } from '../models/SupportedDevice';
@@ -14,34 +14,37 @@ type supportedDeviceSchema = z.infer<typeof supportedDeviceSchema>;
 
 const supportedDeviceSchema = z.object({
   content: z.array(z.any()),
-  result: z.array(z.object({
-    name: z.string(),
-    description: z.string(),
-    flavor: z.string(),
-    type: z.string(),
-    model: z.string(),
-    boardConfig: z.string(),
-    platform: z.string(),
-    cpid: z.string(),
-    bdid: z.string(),
-    ipsw: z.string(),
-  })),
+  result: z.array(
+    z.object({
+      name: z.string(),
+      description: z.string(),
+      flavor: z.string(),
+      type: z.string(),
+      model: z.string(),
+      boardConfig: z.string(),
+      platform: z.string(),
+      cpid: z.string(),
+      bdid: z.string(),
+      ipsw: z.string(),
+    })
+  ),
 });
 
 export function registerListSupportedDevicesTool(server: McpServer) {
   server.registerTool(
-    "list-supported-devices",
+    'list-supported-devices',
     {
-      title: "List Supported Devices",
-      description: "List all supported devices (without firmware details). Supported categories are: apple, android, or all",
+      title: 'List Supported Devices',
+      description:
+        'List all supported devices (without firmware details). Supported categories are: apple, android, or all',
       inputSchema: {
-			  type: z.literal("ios").or(z.literal("android")),
+        type: z.literal('ios').or(z.literal('android')),
       },
       outputSchema: supportedDeviceSchema.shape,
     },
     async ({ type }: { type: string }) => {
       const now = Date.now();
-      if (cachedSupportedDevices && (now - cacheTimestamp < CACHE_DURATION_MS)) {
+      if (cachedSupportedDevices && now - cacheTimestamp < CACHE_DURATION_MS) {
         return { content: [], result: cachedSupportedDevices };
       }
       const url = `${CORELLIUM_API_HOST}/api/v1/supported`;
@@ -61,23 +64,25 @@ type supportedFrimwareSchema = z.infer<typeof supportedFrimwareSchema>;
 
 const supportedFrimwareSchema = z.object({
   content: z.array(z.any()),
-  result: z.array(z.object({
-    os: z.string(),
-    osbuild: z.string(),
-    origFwPackageUrl: z.string(),
-    filename: z.string(),
-    url: z.string(),
-    releasedate: z.string(),
-    rooted: z.boolean(),
-  })),
+  result: z.array(
+    z.object({
+      os: z.string(),
+      osbuild: z.string(),
+      origFwPackageUrl: z.string(),
+      filename: z.string(),
+      url: z.string(),
+      releasedate: z.string(),
+      rooted: z.boolean(),
+    })
+  ),
 });
 
 export function registerListSupportedFirmwaresTool(server: McpServer) {
   server.registerTool(
-    "list-supported-firmwares",
+    'list-supported-firmwares',
     {
-      title: "List Supported Firmwares",
-      description: "List all supported firmwares for a given device (by flavor or model)",
+      title: 'List Supported Firmwares',
+      description: 'List all supported firmwares for a given device (by flavor or model)',
       inputSchema: {
         device: z.string(), // flavor or model
       },
@@ -85,7 +90,7 @@ export function registerListSupportedFirmwaresTool(server: McpServer) {
     },
     async ({ device }: { device: string }) => {
       const now = Date.now();
-      if (!cachedSupportedDevices || (now - cacheTimestamp >= CACHE_DURATION_MS)) {
+      if (!cachedSupportedDevices || now - cacheTimestamp >= CACHE_DURATION_MS) {
         const url = `${CORELLIUM_API_HOST}/api/v1/supported`;
         const response = await axios.get(url, {
           headers: {
@@ -127,20 +132,21 @@ async function getFirmwaresForDevice(deviceIdentifier: string, devices: Supporte
   if (!device) return [];
   return (device.firmwares || [])
     .map((firmware) => ({
-    type: device.type,
-    os: firmware.version,
-    osbuild: firmware.buildid,
-    origFwPackageUrl: firmware.orig_url,
-    filename: firmware.filename,
-    url: firmware.url,
-    releasedate: firmware.releasedate,
-    rooted: firmware.rooted,
-  })).filter(fw => {
-    // Temporary so we don't have to worry about downloading extra firmwares on this domain
-             if (fw.type === 'ios') {
-                return ['22F76', '22F75', '22E252', '22E240', '22E239'].includes(fw.osbuild);
-             } else {
-               return true
-             }
-  })
+      type: device.type,
+      os: firmware.version,
+      osbuild: firmware.buildid,
+      origFwPackageUrl: firmware.orig_url,
+      filename: firmware.filename,
+      url: firmware.url,
+      releasedate: firmware.releasedate,
+      rooted: firmware.rooted,
+    }))
+    .filter((fw) => {
+      // Temporary so we don't have to worry about downloading extra firmwares on this domain
+      if (fw.type === 'ios') {
+        return ['22F76', '22F75', '22E252', '22E240', '22E239'].includes(fw.osbuild);
+      } else {
+        return true;
+      }
+    });
 }
