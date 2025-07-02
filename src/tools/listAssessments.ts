@@ -19,7 +19,7 @@ export function registerListAssessmentsTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }) => {
       try {
         const url = `${CORELLIUM_API_HOST}/api/v1/services/matrix/${instanceId}/instances/${instanceId}/assessments`;
-        const response = await axios.post(url, {
+        const response = await axios.get(url, {
           headers: {
             Authorization: `Bearer ${CORELLIUM_API_KEY}`,
             'Content-Type': 'application/x-www-form-urlencoded',
