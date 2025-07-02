@@ -1,6 +1,10 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import axios from "axios";
+import { promises as fs } from "fs";
+import { join } from "path";
+import { tmpdir } from "os";
+import { randomUUID } from "crypto";
 import { CORELLIUM_API_HOST, CORELLIUM_API_KEY } from "../config";
 
 export function registerCreateScreenshotTool(server: McpServer) {
@@ -8,8 +12,12 @@ export function registerCreateScreenshotTool(server: McpServer) {
     "create-screenshot",
     {
       title: "Retrieve a screenshot from a Corellium instance",
-      description:
-        "Captures a screenshot from a Corellium device instance and returns it as a base64-encoded image.",
+      description: `
+        Captures a screenshot from a Corellium device instance and saves it to a temporary file, returning the file path.
+
+        - This tool is used to capture a screenshot of the device screen.
+        - This tool can be used in coordination with the 'perform-ocr' tool to extract text or bounding boxes from the screenshot.
+        `,
       inputSchema: {
         instanceId: z
           .string()
@@ -19,7 +27,7 @@ export function registerCreateScreenshotTool(server: McpServer) {
         format: z
           .enum(["png", "jpg"])
           .default("png")
-          .describe("The desired image format for the screenshot."),
+          .describe("The desired image format for the screenshot. Allowed values: 'png', 'jpg'. Default is 'png'."),
         scale: z
           .number()
           .int()
@@ -50,12 +58,20 @@ export function registerCreateScreenshotTool(server: McpServer) {
             Authorization: `Bearer ${CORELLIUM_API_KEY}`,
           },
         });
+
+        // Generate a unique temporary file path
+        const tempFileName = `screenshot_${instanceId}_${randomUUID()}.${format}`;
+        const tempFilePath = join(tmpdir(), tempFileName);
+
+        // Write the image data to the temporary file
+        await fs.writeFile(tempFilePath, Buffer.from(response.data));
+
         const base64Image = Buffer.from(response.data, "binary").toString("base64");
         const mimeType = format === "jpg" ? "image/jpeg" : "image/png";
         return {
           content: [
             { type: "image", data: base64Image, mimeType },
-            { type: "text", text: "Screenshot of the device screen." },
+            { type: "text", text: `Screenshot saved to temporary file: ${tempFilePath}` }
           ],
         };
       } catch (error: any) {
