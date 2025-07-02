@@ -24,6 +24,7 @@ tools.registerCreateAssessmentTool(server);
 tools.registerCreateDeviceTool(server);
 tools.registerCreateImageTool(server);
 tools.registerCreateProjectTool(server);
+tools.registerCreateScreenshotTool(server);
 tools.registerDeleteDeviceTool(server);
 tools.registerDeleteProjectTool(server);
 tools.registerGetAppInstallStatusTool(server);

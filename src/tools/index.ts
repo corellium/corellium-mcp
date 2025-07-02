@@ -2,8 +2,10 @@ import { registerCreateAssessmentTool } from './createAssessment';
 import { registerCreateDeviceTool } from './createDevice';
 import { registerCreateImageTool } from "./createImage";
 import { registerCreateProjectTool } from './createProject';
+import { registerCreateScreenshotTool } from './createScreenshot';
 import { registerDeleteDeviceTool } from './deleteDevice';
 import { registerDeleteProjectTool } from './deleteProject';
+import { registerDownloadMatrixTestResultsTool } from './downloadMatrixTestResults';
 import { registerGetAppInstallStatusTool } from './getAppInstallStatus';
 import { registerGetDeviceStatusTool } from './getDeviceStatus';
 import { registerGetImageMetadataTool } from './getImageMetadata';
@@ -18,15 +20,16 @@ import { registerStopAssessmentMonitoringTool } from './stopAssessmentMonitoring
 import { registerUploadFileTool } from './uploadFile';
 import { registerUnlockDeviceTool } from './unlockDevice';
 import { registerRunMatrixTestTool } from './runMatrixTest';
-import { registerDownloadMatrixTestResultsTool } from './downloadMatrixTestResults';
 
 export {
   registerCreateAssessmentTool,
   registerCreateDeviceTool,
   registerCreateImageTool,
   registerCreateProjectTool,
+  registerCreateScreenshotTool,
   registerDeleteDeviceTool,
   registerDeleteProjectTool,
+  registerDownloadMatrixTestResultsTool,
   registerGetAppInstallStatusTool,
   registerGetDeviceStatusTool,
   registerGetImageMetadataTool,
@@ -42,5 +45,4 @@ export {
   registerUploadFileTool,
   registerUnlockDeviceTool,
   registerRunMatrixTestTool,
-  registerDownloadMatrixTestResultsTool,
 };
