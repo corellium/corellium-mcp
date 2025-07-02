@@ -28,8 +28,12 @@ export function registerDownloadMatrixTestResultsTool(server: McpServer) {
             Authorization: `Bearer ${CORELLIUM_API_KEY}`,
           },
         });
-        const file = fs.createWriteStream(`${global.__basedir}/../matrix_results/${assessmentId}.json`);
-        file.write(response.data);
+        const resultsDir = `${global.__basedir}/../matrix_results`;
+        if (!fs.existsSync(resultsDir)) {
+          fs.mkdirSync(resultsDir, { recursive: true });
+        }
+        const file = fs.createWriteStream(`${resultsDir}/${assessmentId}.json`);
+        file.write(JSON.stringify(response.data));
         file.end();
         file.close();
         return {
