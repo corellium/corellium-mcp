@@ -16,7 +16,7 @@ export function registerCreateScreenshotTool(server: McpServer) {
         Captures a screenshot from a Corellium device instance and saves it to a temporary file, returning the file path.
 
         - This tool is used to capture a screenshot of the device screen.
-        - This tool can be used in coordination with the 'perform-ocr' tool to extract text or bounding boxes from the screenshot.
+        - This tool can be used in coordination with the AI agents OCR capabilities to extract text or bounding boxes from the screenshot.
         `,
       inputSchema: {
         instanceId: z

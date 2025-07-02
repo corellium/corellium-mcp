@@ -27,6 +27,7 @@ tools.registerCreateProjectTool(server);
 tools.registerCreateScreenshotTool(server);
 tools.registerDeleteDeviceTool(server);
 tools.registerDeleteProjectTool(server);
+tools.registerDownloadMatrixTestResultsTool(server);
 tools.registerGetAppInstallStatusTool(server);
 tools.registerGetDeviceStatusTool(server);
 tools.registerGetImageMetadataTool(server);
@@ -37,12 +38,11 @@ tools.registerListProjectsTool(server);
 tools.registerListDevicesTool(server);
 tools.registerListSupportedDevicesTool(server);
 tools.registerListSupportedFirmwaresTool(server);
+tools.registerRunMatrixTestTool(server);
 tools.registerStartAssessmentMonitoringTool(server);
 tools.registerStopAssessmentMonitoringTool(server);
 tools.registerUploadFileTool(server);
 tools.registerUnlockDeviceTool(server);
-tools.registerRunMatrixTestTool(server);
-tools.registerDownloadMatrixTestResultsTool(server);
 
 // Start receiving messages on stdin and sending messages on stdout
 const transport = new StdioServerTransport();
