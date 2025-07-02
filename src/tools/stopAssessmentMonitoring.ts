@@ -22,10 +22,9 @@ export function registerStopAssessmentMonitoringTool(server: McpServer) {
     async ({ instanceId, assessmentId }: { instanceId: string, assessmentId: string }) => {
       try {
         const url = `${CORELLIUM_API_HOST}/api/v1/services/matrix/${instanceId}/assessments/${assessmentId}/stop`;
-        const response = await axios.post(url, {
+        const response = await axios.post(url, {}, {
           headers: {
             Authorization: `Bearer ${CORELLIUM_API_KEY}`,
-            'Content-Type': 'application/x-www-form-urlencoded',
           },
         });
         return {
