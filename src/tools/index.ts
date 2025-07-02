@@ -5,6 +5,7 @@ import { registerCreateProjectTool } from './createProject';
 import { registerDeleteDeviceTool } from './deleteDevice';
 import { registerDeleteProjectTool } from './deleteProject';
 import { registerGetDeviceStatusTool } from './getDeviceStatus';
+import { registerGetImageMetadataTool } from './getImageMetadata';
 import { registerListAppsTool } from './listApps';
 import { registerListDevicesTool } from './listDevices';
 import { registerListProjectsTool } from './listProjects';
@@ -21,6 +22,7 @@ export {
   registerDeleteDeviceTool,
   registerDeleteProjectTool,
   registerGetDeviceStatusTool,
+  registerGetImageMetadataTool,
   registerInstallAppTool,
   registerListAppsTool,
   registerListDevicesTool,
