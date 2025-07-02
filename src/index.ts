@@ -21,14 +21,18 @@ tools.registerCreateImageTool(server);
 tools.registerCreateProjectTool(server);
 tools.registerDeleteDeviceTool(server);
 tools.registerDeleteProjectTool(server);
+tools.registerGetAppInstallStatusTool(server);
 tools.registerGetDeviceStatusTool(server);
 tools.registerGetImageMetadataTool(server);
 tools.registerInstallAppTool(server);
 tools.registerListAppsTool(server);
+tools.registerListAssessmentsTool(server);
 tools.registerListProjectsTool(server);
 tools.registerListDevicesTool(server);
 tools.registerListSupportedDevicesTool(server);
 tools.registerListSupportedFirmwaresTool(server);
+tools.registerStartAssessmentMonitoringTool(server);
+tools.registerStopAssessmentMonitoringTool(server);
 tools.registerUploadFileTool(server);
 tools.registerUnlockDeviceTool(server);
 

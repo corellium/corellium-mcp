@@ -4,13 +4,17 @@ import { registerCreateImageTool } from "./createImage";
 import { registerCreateProjectTool } from './createProject';
 import { registerDeleteDeviceTool } from './deleteDevice';
 import { registerDeleteProjectTool } from './deleteProject';
+import { registerGetAppInstallStatusTool } from './getAppInstallStatus';
 import { registerGetDeviceStatusTool } from './getDeviceStatus';
 import { registerGetImageMetadataTool } from './getImageMetadata';
 import { registerListAppsTool } from './listApps';
 import { registerListDevicesTool } from './listDevices';
+import { registerListAssessmentsTool } from './listAssessments';
 import { registerListProjectsTool } from './listProjects';
 import { registerListSupportedDevicesTool, registerListSupportedFirmwaresTool } from './listSupported';
 import { registerInstallAppTool } from './installApp';
+import { registerStartAssessmentMonitoringTool } from './startAssessmentMonitoring';
+import { registerStopAssessmentMonitoringTool } from './stopAssessmentMonitoring';
 import { registerUploadFileTool } from './uploadFile';
 import { registerUnlockDeviceTool } from './unlockDevice';
 
@@ -21,14 +25,18 @@ export {
   registerCreateProjectTool,
   registerDeleteDeviceTool,
   registerDeleteProjectTool,
+  registerGetAppInstallStatusTool,
   registerGetDeviceStatusTool,
   registerGetImageMetadataTool,
   registerInstallAppTool,
   registerListAppsTool,
+  registerListAssessmentsTool,
   registerListDevicesTool,
   registerListProjectsTool,
   registerListSupportedDevicesTool,
   registerListSupportedFirmwaresTool,
+  registerStartAssessmentMonitoringTool,
+  registerStopAssessmentMonitoringTool,
   registerUploadFileTool,
   registerUnlockDeviceTool,
 };

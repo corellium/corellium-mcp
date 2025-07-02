@@ -7,7 +7,17 @@ export function registerCreateDeviceTool(server: McpServer) {
     'create-device',
     {
       title: 'Create Device',
-      description: 'Create a new device',
+      description: `
+      Create a new device.
+      The project is the ID of the project to create the device in. You can find the project ID by calling the 'list-projects' tool.
+      The name is the name of the device to create.
+      The flavor is the flavor of the device to create. You can find the flavor by calling the 'list-supported-devices' tool.
+      The os is the OS of the device to create. You can find the OS by calling the 'list-supported-devices' tool.
+      The osbuild is the OS build of the device to create. You can find the OS build by calling the 'list-supported-firmwares' tool.
+      The origFwPackageUrl is the URL of the original firmware package to use for the device. You can find the URL by calling the 'list-supported-firmwares' tool.
+      The fwPackageUrl is the URL of the firmware package to use for the device. You can find the URL by calling the 'list-supported-firmwares' tool.
+      You can get the device status by calling the 'get-device-status' tool.
+      `,
       inputSchema: {
         project: z.string(),
         name: z.string(),

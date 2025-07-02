@@ -14,7 +14,12 @@ export function registerUploadFileTool(server: McpServer) {
       
       ⚠️ Note: This tool is intended for uploading application files (such as IPA or APK files) or other files directly to a device.
       Do NOT use this tool to upload images like kernel, ramdisk, device tree, or wordlists for MATRIX assessments—instead, use the create-image tool for those.
-      The localPath must be the full path to the file on the local machine. The devicePath must be a valid path on the device (e.g. /tmp/app.ipa). This tool validates the local file and provides detailed error feedback.`,
+      The localPath must be the full path to the file on the local machine. The devicePath must be a valid path on the device (e.g. /tmp/app.ipa). This tool validates the local file and provides detailed error feedback.
+      The device must be in a running state before a file can be uploaded.
+      You can get the device status by calling the 'get-device-status' tool.
+      The app subsystem must be ready before a file can be uploaded.
+      You can check if the app subsystem is ready by calling the 'get-app-install-status' tool.
+      `,
       inputSchema: {
         instanceId: z
           .string()
