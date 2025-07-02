@@ -20,6 +20,7 @@ const server = new McpServer({
 });
 
 // Register tools
+// Recommended: Register the help tool first so agents discover it early
 tools.registerCreateAssessmentTool(server);
 tools.registerCreateDeviceTool(server);
 tools.registerCreateImageTool(server);
@@ -31,6 +32,7 @@ tools.registerDownloadMatrixTestResultsTool(server);
 tools.registerGetAppInstallStatusTool(server);
 tools.registerGetDeviceStatusTool(server);
 tools.registerGetImageMetadataTool(server);
+tools.registerHelperTool(server);
 tools.registerInstallAppTool(server);
 tools.registerListAppsTool(server);
 tools.registerListAssessmentsTool(server);

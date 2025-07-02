@@ -9,6 +9,7 @@ import { registerDownloadMatrixTestResultsTool } from './downloadMatrixTestResul
 import { registerGetAppInstallStatusTool } from './getAppInstallStatus';
 import { registerGetDeviceStatusTool } from './getDeviceStatus';
 import { registerGetImageMetadataTool } from './getImageMetadata';
+import { registerHelperTool } from './helper';
 import { registerInstallAppTool } from './installApp';
 import { registerListAppsTool } from './listApps';
 import { registerListDevicesTool } from './listDevices';
@@ -33,6 +34,7 @@ export {
   registerGetAppInstallStatusTool,
   registerGetDeviceStatusTool,
   registerGetImageMetadataTool,
+  registerHelperTool,
   registerInstallAppTool,
   registerListAppsTool,
   registerListAssessmentsTool,

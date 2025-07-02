@@ -10,14 +10,16 @@ export function registerCreateAssessmentTool(server: McpServer) {
       title: 'Create Assessment',
       description: `
       Create a new assessment (a MATRIX report). A device must be created before an assessment can be created.
-      The device must be in a running state and unlocked before an assessment can be created.
-      You can get the device status by calling the 'get-device-status' tool.
-      You can unlock the device by calling the 'unlock-device' tool.
-      The bundle ID is the bundle ID of the app to assess. You can fine the bundle ID by calling the 'list-apps' tool.
-      After creating an assessment, you can start monitoring it by calling the 'start-assessment-monitoring' tool.
-      When monitoring an assessment, you can interact with the device to record the user's actions.
-      When you are done, you can stop monitoring the assessment by calling the 'stop-assessment-monitoring' tool.
-      After stopping monitoring, you can get the results of the assessment by calling the 'run-assessment-tests' tool.
+
+      # Agent Notes
+      - The device must be in a running state and unlocked before an assessment can be created.
+      - You can get the device status by calling the 'get-device-status' tool.
+      - You can unlock the device by calling the 'unlock-device' tool.
+      - The bundle ID is the bundle ID of the app to assess. You can find the bundle ID by calling the 'list-apps' tool.
+      - After creating an assessment, you can start monitoring it by calling the 'start-assessment-monitoring' tool.
+      - When monitoring an assessment, you can interact with the device to record the user's actions.
+      - When you are done, you can stop monitoring the assessment by calling the 'stop-assessment-monitoring' tool.
+      - After stopping monitoring, you can get the results of the assessment by calling the 'run-assessment-tests' tool.
       `,
       inputSchema: {
         instanceId: z.string().describe('The instance ID of the device to assess. Must be a valid instance ID.'),
