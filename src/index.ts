@@ -35,6 +35,7 @@ tools.registerStartAssessmentMonitoringTool(server);
 tools.registerStopAssessmentMonitoringTool(server);
 tools.registerUploadFileTool(server);
 tools.registerUnlockDeviceTool(server);
+tools.registerRunMatrixTestTool(server);
 
 // Start receiving messages on stdin and sending messages on stdout
 const transport = new StdioServerTransport();
