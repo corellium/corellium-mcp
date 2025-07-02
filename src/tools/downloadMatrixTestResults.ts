@@ -1,0 +1,46 @@
+import { z } from 'zod';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { CORELLIUM_API_HOST, CORELLIUM_API_KEY } from '../config';
+import axios from 'axios';
+import fs from 'fs';
+
+export function registerDownloadMatrixTestResultsTool(server: McpServer) {
+  server.registerTool(
+    'download-matrix-test-results',
+    {
+      title: 'Download Matrix Test Results',
+      description: `
+      Download the results of a matrix test.
+      The assessment tests must be completed before results can be downloaded.
+      You must call the 'run-matrix-test' tool before calling this tool.
+      The assessment ID is the ID of the assessment to retrieve results from. You can find the assessment ID by calling the 'list-assessments' tool.
+      `,
+      inputSchema: {
+        instanceId: z.string().describe('The instance ID of the device to assess. Must be a valid instance ID.'),
+        assessmentId: z.string().describe('The ID of the assessment to retrieve results from. Must be a valid assessment ID.'),
+      },
+    },
+    async ({ instanceId, assessmentId }: { instanceId: string, assessmentId: string }) => {
+      try {
+        const url = `${CORELLIUM_API_HOST}/api/v1/services/matrix/${instanceId}/assessments/${assessmentId}/download?format=json`;
+        const response = await axios.get(url, {
+          headers: {
+            Authorization: `Bearer ${CORELLIUM_API_KEY}`,
+          },
+        });
+        const file = fs.createWriteStream(`${global.__basedir}/../matrix_results/${assessmentId}.json`);
+        file.write(response.data);
+        file.end();
+        file.close();
+        return {
+          content: [{ type: 'text', text: JSON.stringify(response.data) }],
+        };
+      } catch (error: any) {
+        console.error(error);
+        return {
+          content: [{ success: false, type: 'text', text: JSON.stringify({ error: error.message }) }],
+        };
+      }
+    }
+  );
+}

@@ -10,8 +10,9 @@ export function registerRunMatrixTestTool(server: McpServer) {
       title: 'Run Matrix Test',
       description: `
       Run a test on a matrix assessment.
-      The assessment must be created before monitoring can be started.
-      The assessment ID is the ID of the assessment to monitor. You can find the assessment ID by calling the 'list-assessments' tool.
+      The assessment monitoring must be stopped before tests can be started.
+      You must call the 'stop-assessment-monitoring' tool before calling this tool.
+      The assessment ID is the ID of the assessment to run tests on. You can find the assessment ID by calling the 'list-assessments' tool.
       `,
       inputSchema: {
         instanceId: z.string().describe('The instance ID of the device to assess. Must be a valid instance ID.'),

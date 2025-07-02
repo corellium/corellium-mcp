@@ -4,6 +4,11 @@ import * as tools from './tools';
 import './config';
 import './corellium';
 
+declare global {
+  var __basedir: string;
+}
+global.__basedir = __dirname;
+
 // Create an MCP server
 const server = new McpServer({
   name: 'corellium-mcp',
@@ -36,6 +41,7 @@ tools.registerStopAssessmentMonitoringTool(server);
 tools.registerUploadFileTool(server);
 tools.registerUnlockDeviceTool(server);
 tools.registerRunMatrixTestTool(server);
+tools.registerDownloadMatrixTestResultsTool(server);
 
 // Start receiving messages on stdin and sending messages on stdout
 const transport = new StdioServerTransport();

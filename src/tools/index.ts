@@ -18,6 +18,7 @@ import { registerStopAssessmentMonitoringTool } from './stopAssessmentMonitoring
 import { registerUploadFileTool } from './uploadFile';
 import { registerUnlockDeviceTool } from './unlockDevice';
 import { registerRunMatrixTestTool } from './runMatrixTest';
+import { registerDownloadMatrixTestResultsTool } from './downloadMatrixTestResults';
 
 export {
   registerCreateAssessmentTool,
@@ -41,4 +42,5 @@ export {
   registerUploadFileTool,
   registerUnlockDeviceTool,
   registerRunMatrixTestTool,
+  registerDownloadMatrixTestResultsTool,
 };
