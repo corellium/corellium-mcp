@@ -1,5 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { corellium } from '../corellium';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
 import { z } from 'zod';
 
 export function registerListAppsTool(server: McpServer) {
@@ -15,7 +15,8 @@ export function registerListAppsTool(server: McpServer) {
           .describe('The instance ID of the device to list apps on. Must be a valid instance ID.'),
       },
     },
-    async ({ instanceId }: { instanceId: string }) => {
+    async ({ instanceId }: { instanceId: string }, extra) => {
+      const corellium = getClientFromExtra(extra);
       try {
         const device = await corellium.device(instanceId);
         const apps = await device.app.list();

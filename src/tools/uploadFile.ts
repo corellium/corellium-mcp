@@ -2,7 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import fs from 'fs';
 import axios from 'axios';
-import { CORELLIUM_API_HOST, CORELLIUM_API_KEY } from '../config';
+import { getAuthFromExtra } from '../utils/getClientFromExtra';
 import path from 'path';
 
 export function registerUploadFileTool(server: McpServer) {
@@ -34,7 +34,7 @@ export function registerUploadFileTool(server: McpServer) {
           ),
       },
     },
-    async ({ instanceId, devicePath, localPath }: { instanceId: string; devicePath: string; localPath: string }) => {
+    async ({ instanceId, devicePath, localPath }: { instanceId: string; devicePath: string; localPath: string }, extra) => {
       try {
         // Validate that the local file exists and is a file
         if (!fs.existsSync(localPath) || !fs.statSync(localPath).isFile()) {
@@ -49,14 +49,13 @@ export function registerUploadFileTool(server: McpServer) {
           };
         }
 
-        // Construct the API endpoint
-        const url = `${CORELLIUM_API_HOST}/api/v1/instances/${instanceId}/agent/v1/file/device/${encodeURIComponent(devicePath)}`;
+        const { apiKey, apiHost } = getAuthFromExtra(extra);
+        const url = `${apiHost}/api/v1/instances/${instanceId}/agent/v1/file/device/${encodeURIComponent(devicePath)}`;
 
-        // Upload the file using axios and fs.createReadStream
         await axios.put(url, fs.createReadStream(localPath), {
           headers: {
             'Content-Type': 'application/octet-stream',
-            Authorization: `Bearer ${CORELLIUM_API_KEY}`,
+            Authorization: `Bearer ${apiKey}`,
           },
         });
         return {

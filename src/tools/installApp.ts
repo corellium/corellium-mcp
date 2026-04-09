@@ -1,5 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { corellium } from '../corellium';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
 import { z } from 'zod';
 
 export function registerInstallAppTool(server: McpServer) {
@@ -22,7 +22,8 @@ export function registerInstallAppTool(server: McpServer) {
           .describe('The path to the app to install. Must be a valid path on the device. E.g. /tmp/app.ipa'),
       },
     },
-    async ({ instanceId, path }: { instanceId: string; path: string }) => {
+    async ({ instanceId, path }: { instanceId: string; path: string }, extra) => {
+      const corellium = getClientFromExtra(extra);
       const device = await corellium.device(instanceId);
       try {
         await device.app.install({ path: path });

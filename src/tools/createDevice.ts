@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { corellium } from '../corellium';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
 
 export function registerCreateDeviceTool(server: McpServer) {
   server.registerTool(
@@ -41,7 +41,8 @@ export function registerCreateDeviceTool(server: McpServer) {
       os: string;
       osbuild: string;
       origFwPackageUrl: string;
-    }) => {
+    }, extra) => {
+      const corellium = getClientFromExtra(extra);
       const device = await corellium.devices.create({
         project: project,
         name: name,

@@ -1,5 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { corellium } from '../corellium';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
 
 export function registerListProjectsTool(server: McpServer) {
   server.registerTool(
@@ -8,7 +8,8 @@ export function registerListProjectsTool(server: McpServer) {
       title: 'List Projects',
       description: 'List all projects',
     },
-    async () => {
+    async (_args, extra) => {
+      const corellium = getClientFromExtra(extra);
       const projects = await corellium.projects.list();
       return {
         content: [{ type: 'text', text: JSON.stringify(projects) }],

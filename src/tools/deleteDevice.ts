@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { corellium } from '../corellium';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
 
 export function registerDeleteDeviceTool(server: McpServer) {
   server.registerTool(
@@ -12,7 +12,8 @@ export function registerDeleteDeviceTool(server: McpServer) {
         instanceId: z.string(),
       },
     },
-    async ({ instanceId }: { instanceId: string }) => {
+    async ({ instanceId }: { instanceId: string }, extra) => {
+      const corellium = getClientFromExtra(extra);
       const d = await corellium.device(instanceId);
       await d.delete();
       return {

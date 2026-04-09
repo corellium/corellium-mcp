@@ -5,7 +5,7 @@ import { promises as fs } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { randomUUID } from "crypto";
-import { CORELLIUM_API_HOST, CORELLIUM_API_KEY } from "../config";
+import { getAuthFromExtra } from "../utils/getClientFromExtra";
 
 export function registerCreateScreenshotTool(server: McpServer) {
   server.registerTool(
@@ -46,16 +46,17 @@ export function registerCreateScreenshotTool(server: McpServer) {
       instanceId: string;
       format: "png" | "jpg";
       scale?: number;
-    }) => {
+    }, extra) => {
       try {
+        const { apiKey, apiHost } = getAuthFromExtra(extra);
         const params: Record<string, any> = {};
         if (scale) params.scale = scale;
-        const url = `${CORELLIUM_API_HOST}/api/v1/instances/${instanceId}/screenshot.${format}`;
+        const url = `${apiHost}/api/v1/instances/${instanceId}/screenshot.${format}`;
         const response = await axios.get(url, {
           params,
           responseType: "arraybuffer",
           headers: {
-            Authorization: `Bearer ${CORELLIUM_API_KEY}`,
+            Authorization: `Bearer ${apiKey}`,
           },
         });
 

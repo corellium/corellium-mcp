@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { CORELLIUM_API_HOST, CORELLIUM_API_KEY } from '../config';
+import { getAuthFromExtra } from '../utils/getClientFromExtra';
 import axios from 'axios';
 
 export function registerGetAppInstallStatusTool(server: McpServer) {
@@ -17,12 +17,13 @@ export function registerGetAppInstallStatusTool(server: McpServer) {
         instanceId: z.string().describe('The instance ID of the device to assess. Must be a valid instance ID.'),
       },
     },
-    async ({ instanceId }: { instanceId: string }) => {
+    async ({ instanceId }: { instanceId: string }, extra) => {
       try {
-        const url = `${CORELLIUM_API_HOST}/api//v1/instances/${instanceId}/agent/v1/app/ready`;
+        const { apiKey, apiHost } = getAuthFromExtra(extra);
+        const url = `${apiHost}/api/v1/instances/${instanceId}/agent/v1/app/ready`;
         const response = await axios.get(url, {
           headers: {
-            Authorization: `Bearer ${CORELLIUM_API_KEY}`,
+            Authorization: `Bearer ${apiKey}`,
             'Content-Type': 'application/json',
           },
         });

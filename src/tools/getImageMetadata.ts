@@ -1,5 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { corellium } from '../corellium';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
 import { z } from 'zod';
 
 export function registerGetImageMetadataTool(server: McpServer) {
@@ -15,7 +15,8 @@ export function registerGetImageMetadataTool(server: McpServer) {
           .describe('The ID of the image to get the metadata of. Must be a valid image ID.'),
       },
     },
-    async ({ imageId }: { imageId: string }) => {
+    async ({ imageId }: { imageId: string }, extra) => {
+      const corellium = getClientFromExtra(extra);
       try {
         const image = await corellium.image.get(imageId);
         return {

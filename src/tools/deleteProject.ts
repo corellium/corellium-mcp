@@ -1,5 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { corellium } from '../corellium';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
 import { z } from 'zod';
 
 export function registerDeleteProjectTool(server: McpServer) {
@@ -12,7 +12,8 @@ export function registerDeleteProjectTool(server: McpServer) {
         project: z.string(),
       },
     },
-    async ({ project }: { project: string }) => {
+    async ({ project }: { project: string }, extra) => {
+      const corellium = getClientFromExtra(extra);
       const p = await corellium.project(project);
       await p.delete();
       return {

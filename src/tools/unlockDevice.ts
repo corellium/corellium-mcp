@@ -1,5 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { corellium } from '../corellium';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
 import { z } from 'zod';
 
 export function registerUnlockDeviceTool(server: McpServer) {
@@ -12,7 +12,8 @@ export function registerUnlockDeviceTool(server: McpServer) {
         instanceId: z.string().describe('The instance ID of the device to unlock. Must be a valid instance ID.'),
       },
     },
-    async ({ instanceId }: { instanceId: string }) => {
+    async ({ instanceId }: { instanceId: string }, extra) => {
+      const corellium = getClientFromExtra(extra);
       try {
         const device = await corellium.device(instanceId);
         await device.unlock();

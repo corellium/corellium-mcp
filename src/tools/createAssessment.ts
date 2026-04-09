@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { CORELLIUM_API_HOST, CORELLIUM_API_KEY } from '../config';
+import { getAuthFromExtra } from '../utils/getClientFromExtra';
 import axios from 'axios';
 
 export function registerCreateAssessmentTool(server: McpServer) {
@@ -30,17 +30,17 @@ export function registerCreateAssessmentTool(server: McpServer) {
           .describe('The wordlist to use for the assessment. If not provided, no wordlist will be used.'),
       },
     },
-    async ({ instanceId, bundleId, wordlistId }: { instanceId: string, bundleId: string, wordlistId?: string }) => {
+    async ({ instanceId, bundleId, wordlistId }: { instanceId: string, bundleId: string, wordlistId?: string }, extra) => {
       try {
-        const url = `${CORELLIUM_API_HOST}/api/v1/services/matrix/${instanceId}/assessments`;
+        const { apiKey, apiHost } = getAuthFromExtra(extra);
+        const url = `${apiHost}/api/v1/services/matrix/${instanceId}/assessments`;
         const form = new FormData();
         form.append("instanceId", instanceId);
         form.append("bundleId", bundleId);
         if (wordlistId) { form.append("wordlistId", wordlistId); }
         const response = await axios.post(url, form, {
           headers: {
-            Authorization: `Bearer ${CORELLIUM_API_KEY}`,
-            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`,
           },
         });
         return {

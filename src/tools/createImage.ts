@@ -3,8 +3,7 @@ import { z } from "zod";
 import fs from "fs";
 import axios from "axios";
 import FormData from "form-data";
-import { CORELLIUM_API_HOST, CORELLIUM_API_KEY } from "../config";
-import { corellium } from "src/corellium";
+import { getAuthFromExtra } from "../utils/getClientFromExtra";
 
 export function registerCreateImageTool(server: McpServer) {
   server.registerTool(
@@ -33,8 +32,9 @@ export function registerCreateImageTool(server: McpServer) {
         instance: z.string().describe("Instance ID"),
       },
     },
-    async ({ type, encoding, name, file, encapsulated, project, instance }: { type: string, encoding: string, name: string, file: string, encapsulated?: boolean, project?: string, instance?: string }) => {
+    async ({ type, encoding, name, file, encapsulated, project, instance }: { type: string, encoding: string, name: string, file: string, encapsulated?: boolean, project?: string, instance?: string }, extra) => {
       try {
+        const { apiKey, apiHost } = getAuthFromExtra(extra);
         const form = new FormData();
         form.append("type", type);
         form.append("encoding", encoding);
@@ -43,11 +43,11 @@ export function registerCreateImageTool(server: McpServer) {
         if (project) form.append("project", project);
         if (instance) form.append("instance", instance);
         form.append("file", fs.createReadStream(file));
-        const url = `${CORELLIUM_API_HOST}/api/v1/images`;
+        const url = `${apiHost}/api/v1/images`;
         const response = await axios.post(url, form, {
           headers: {
             ...form.getHeaders(),
-            Authorization: `Bearer ${CORELLIUM_API_KEY}`,
+            Authorization: `Bearer ${apiKey}`,
           },
         });
         return {

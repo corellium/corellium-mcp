@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import axios from 'axios';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { CORELLIUM_API_KEY, CORELLIUM_API_HOST } from '../config';
+import { getAuthFromExtra } from '../utils/getClientFromExtra';
 
 import type { SupportedDevice, Firmware } from '../models/SupportedDevice';
 
@@ -58,15 +58,16 @@ export function registerListSupportedDevicesTool(server: McpServer) {
         idempotentHint: true,
       }
     },
-    async ({ type }: { type: string }) => {
+    async ({ type }: { type: string }, extra) => {
       const now = Date.now();
       if (cachedSupportedDevices && now - cacheTimestamp < CACHE_DURATION_MS) {
         return { content: [], structuredContent: { result: cachedSupportedDevices } };
       }
-      const url = `${CORELLIUM_API_HOST}/api/v1/supported`;
+      const { apiKey, apiHost } = getAuthFromExtra(extra);
+      const url = `${apiHost}/api/v1/supported`;
       const response = await axios.get(url, {
         headers: {
-          Authorization: `Bearer ${CORELLIUM_API_KEY}`,
+          Authorization: `Bearer ${apiKey}`,
         },
       });
       cachedSupportedDevices = await filterSupportedDevices(type, response.data);
@@ -113,13 +114,14 @@ export function registerListSupportedFirmwaresTool(server: McpServer) {
         device: z.string(), // flavor or model
       },
     },
-    async ({ device }: { device: string }) => {
+    async ({ device }: { device: string }, extra) => {
       const now = Date.now();
       if (!cachedSupportedFirmwares || now - cacheTimestamp >= CACHE_DURATION_MS) {
-        const url = `${CORELLIUM_API_HOST}/api/v1/supported`;
+        const { apiKey, apiHost } = getAuthFromExtra(extra);
+        const url = `${apiHost}/api/v1/supported`;
         const response = await axios.get(url, {
           headers: {
-            Authorization: `Bearer ${CORELLIUM_API_KEY}`,
+            Authorization: `Bearer ${apiKey}`,
           },
         });
         cachedSupportedFirmwares = await getFirmwaresForDevice(device, response.data);

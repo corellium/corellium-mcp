@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { CORELLIUM_API_HOST, CORELLIUM_API_KEY } from '../config';
+import { getAuthFromExtra } from '../utils/getClientFromExtra';
 import axios from 'axios';
 
 export function registerStopAssessmentMonitoringTool(server: McpServer) {
@@ -19,12 +19,13 @@ export function registerStopAssessmentMonitoringTool(server: McpServer) {
         assessmentId: z.string().describe('The ID of the assessment to monitor. Must be a valid assessment ID.'),
       },
     },
-    async ({ instanceId, assessmentId }: { instanceId: string, assessmentId: string }) => {
+    async ({ instanceId, assessmentId }: { instanceId: string, assessmentId: string }, extra) => {
       try {
-        const url = `${CORELLIUM_API_HOST}/api/v1/services/matrix/${instanceId}/assessments/${assessmentId}/stop`;
+        const { apiKey, apiHost } = getAuthFromExtra(extra);
+        const url = `${apiHost}/api/v1/services/matrix/${instanceId}/assessments/${assessmentId}/stop`;
         const response = await axios.post(url, {}, {
           headers: {
-            Authorization: `Bearer ${CORELLIUM_API_KEY}`,
+            Authorization: `Bearer ${apiKey}`,
           },
         });
         return {
