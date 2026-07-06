@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
-import axios from 'axios';
+import type { PeripheralsData } from '@corellium/sdk';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 
 export function registerSetPeripheralsTool(server: McpServer) {
   server.registerTool(
@@ -16,20 +17,14 @@ export function registerSetPeripheralsTool(server: McpServer) {
     },
     async ({ instanceId, peripherals }: { instanceId: string; peripherals: Record<string, unknown> }, extra) => {
       try {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const url = `${apiHost}/api/v1/instances/${instanceId}/peripherals`;
-        const response = await axios.put(url, peripherals, {
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-          },
+        const client = getClientFromExtra(extra);
+        const result = await client.v3.instances.setPeripherals({
+          instanceId,
+          peripheralsData: peripherals as PeripheralsData,
         });
-        return {
-          content: [{ type: 'text', text: JSON.stringify(response.data) }],
-        };
-      } catch (error: any) {
-        return {
-          content: [{ type: 'text', text: JSON.stringify({ error: error.message }) }],
-        };
+        return toolSuccess(result);
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

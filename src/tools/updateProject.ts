@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
-import axios from 'axios';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
+import type { ProjectPatchInput } from '@corellium/sdk';
 
 export function registerUpdateProjectTool(server: McpServer) {
   server.registerTool(
@@ -17,16 +18,14 @@ export function registerUpdateProjectTool(server: McpServer) {
     },
     async ({ projectId, name, quotas }: { projectId: string; name?: string; quotas?: { cores?: number } }, extra) => {
       try {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const body: Record<string, unknown> = {};
-        if (name !== undefined) body.name = name;
-        if (quotas !== undefined) body.quotas = quotas;
-        const response = await axios.patch(`${apiHost}/api/v1/projects/${projectId}`, body, {
-          headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        });
-        return { content: [{ type: 'text', text: JSON.stringify(response.data) }] };
-      } catch (error: any) {
-        return { content: [{ type: 'text', text: JSON.stringify({ error: error.message }) }] };
+        const client = getClientFromExtra(extra);
+        const projectPatchInput: ProjectPatchInput = {};
+        if (name !== undefined) projectPatchInput.name = name;
+        if (quotas?.cores !== undefined) projectPatchInput.quotas = { cores: quotas.cores };
+        const project = await client.v3.projects.patch({ projectId, projectPatchInput });
+        return toolSuccess(project);
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

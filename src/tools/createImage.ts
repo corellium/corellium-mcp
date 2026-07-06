@@ -1,9 +1,12 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import fs from "fs";
-import axios from "axios";
-import FormData from "form-data";
-import { getAuthFromExtra } from "../utils/getClientFromExtra";
+import { openAsBlob } from "fs";
+import {
+  ImageCreationRequestTypeEnum,
+  ImageCreationRequestEncodingEnum,
+} from "@corellium/sdk";
+import { getClientFromExtra } from "../utils/getClientFromExtra";
+import { toolSuccess, toolError } from "../utils/toolResult";
 
 export function registerCreateImageTool(server: McpServer) {
   server.registerTool(
@@ -34,30 +37,24 @@ export function registerCreateImageTool(server: McpServer) {
     },
     async ({ type, encoding, name, file, encapsulated, project, instance }: { type: string, encoding: string, name: string, file: string, encapsulated?: boolean, project?: string, instance?: string }, extra) => {
       try {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const form = new FormData();
-        form.append("type", type);
-        form.append("encoding", encoding);
-        form.append("name", name);
-        form.append("encapsulated", String(encapsulated));
-        if (project) form.append("project", project);
-        if (instance) form.append("instance", instance);
-        form.append("file", fs.createReadStream(file));
-        const url = `${apiHost}/api/v1/images`;
-        const response = await axios.post(url, form, {
-          headers: {
-            ...form.getHeaders(),
-            Authorization: `Bearer ${apiKey}`,
+        const client = getClientFromExtra(extra);
+        const created = await client.v3.images.create({
+          imageCreationRequest: {
+            type: type as ImageCreationRequestTypeEnum,
+            encoding: encoding as ImageCreationRequestEncodingEnum,
+            name,
+            encapsulated,
+            project,
+            instance,
           },
         });
-        return {
-          content: [{ type: "text", text: JSON.stringify(response.data) }]
-        };
-      } catch (error: any) {
-        console.error(error);
-        return {
-          content: [{ success: false, type: "text", text: JSON.stringify(error.message) }]
-        };
+        const image = await client.v3.images.uploadData({
+          imageId: created.id,
+          file: await openAsBlob(file),
+        });
+        return toolSuccess(image);
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

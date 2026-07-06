@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
-import axios from 'axios';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 
 export function registerRotateDeviceTool(server: McpServer) {
   server.registerTool(
@@ -16,21 +16,11 @@ export function registerRotateDeviceTool(server: McpServer) {
     },
     async ({ instanceId, orientation }: { instanceId: string; orientation: number }, extra) => {
       try {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const url = `${apiHost}/api/v1/instances/${instanceId}/rotate`;
-        const response = await axios.post(url, { orientation }, {
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-          },
-        });
-        return {
-          content: [{ type: 'text', text: JSON.stringify(response.data) }],
-        };
-      } catch (error: any) {
-        console.error(error);
-        return {
-          content: [{ type: 'text', text: JSON.stringify({ error: error.message }) }],
-        };
+        const client = getClientFromExtra(extra);
+        await client.v3.instances.rotate({ instanceId, rotateBody: { orientation } });
+        return toolSuccess({ success: true });
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

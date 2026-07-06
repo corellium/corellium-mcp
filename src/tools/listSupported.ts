@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import axios from 'axios';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 
-import type { SupportedDevice, Firmware } from '../models/SupportedDevice';
+import type { Model, ModelFirmware } from '@corellium/sdk';
 
 // Add cache variables
 let cachedSupportedDevices: any = null;
@@ -59,21 +59,19 @@ export function registerListSupportedDevicesTool(server: McpServer) {
       }
     },
     async ({ type }: { type: string }, extra) => {
-      const now = Date.now();
-      if (cachedSupportedDevices && now - cacheTimestamp < CACHE_DURATION_MS) {
-        return { content: [], structuredContent: { result: cachedSupportedDevices } };
+      try {
+        const now = Date.now();
+        if (cachedSupportedDevices && now - cacheTimestamp < CACHE_DURATION_MS) {
+          return { content: [], structuredContent: { result: cachedSupportedDevices } };
+        }
+        const client = getClientFromExtra(extra);
+        const models = await client.v3.models.list();
+        cachedSupportedDevices = filterSupportedDevices(type, models);
+        cacheTimestamp = now;
+        return toolSuccess(cachedSupportedDevices as supportedDevicesSchema);
+      } catch (error) {
+        return toolError(error);
       }
-      const { apiKey, apiHost } = getAuthFromExtra(extra);
-      const url = `${apiHost}/api/v1/supported`;
-      const response = await axios.get(url, {
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-        },
-      });
-      cachedSupportedDevices = await filterSupportedDevices(type, response.data);
-      console.error(`Listing supported firmwares: ${JSON.stringify(cachedSupportedFirmwares)}`);
-      cacheTimestamp = now;
-      return { content: [{ type: 'text', text: JSON.stringify(cachedSupportedDevices as supportedDevicesSchema) }] };
     }
   );
 }
@@ -115,53 +113,55 @@ export function registerListSupportedFirmwaresTool(server: McpServer) {
       },
     },
     async ({ device }: { device: string }, extra) => {
-      const now = Date.now();
-      if (!cachedSupportedFirmwares || now - cacheTimestamp >= CACHE_DURATION_MS) {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const url = `${apiHost}/api/v1/supported`;
-        const response = await axios.get(url, {
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-          },
-        });
-        cachedSupportedFirmwares = await getFirmwaresForDevice(device, response.data);
-        cacheTimestamp = now;
+      try {
+        const now = Date.now();
+        if (!cachedSupportedFirmwares || now - cacheTimestamp >= CACHE_DURATION_MS) {
+          const client = getClientFromExtra(extra);
+          const models = await client.v3.models.list();
+          const matched = models.find((m) => m.flavor === device || m.model === device);
+          if (!matched) {
+            cachedSupportedFirmwares = [];
+          } else {
+            const firmwares = await client.v3.models.getSoftware({ model: matched.flavor });
+            cachedSupportedFirmwares = mapFirmwaresForDevice(matched, firmwares);
+          }
+          cacheTimestamp = now;
+        }
+        return toolSuccess(cachedSupportedFirmwares as supportedFirmwaresSchema);
+      } catch (error) {
+        return toolError(error);
       }
-      return { content: [{ type: 'text', text: JSON.stringify(cachedSupportedFirmwares as supportedFirmwaresSchema) }] };
     }
   );
 }
 
 // Returns device info without firmware details
-async function filterSupportedDevices(type = 'ios', devices: SupportedDevice[]) {
-  devices = devices.filter((device: SupportedDevice) => device.type === type);
-  const filteredDevices = devices.map((device: SupportedDevice) => {
-    return {
-      name: device.name,
-      description: device.description,
-      flavor: device.flavor,
-      type: device.type,
-      model: device.model,
-      boardConfig: device.boardConfig,
-      platform: device.platform,
-      cpid: device.cpid,
-      bdid: device.bdid,
-      ipsw: device.ipsw,
-    };
-  });
-  return filteredDevices;
+function filterSupportedDevices(type = 'ios', models: Model[]) {
+  return models
+    .filter((model) => model.type === type)
+    .map((model) => {
+      return {
+        name: model.description ?? model.flavor,
+        description: model.description ?? '',
+        flavor: model.flavor,
+        type: model.type,
+        model: model.model,
+        boardConfig: model.boardConfig ?? undefined,
+        platform: model.platform ?? undefined,
+        cpid: model.cpid ?? undefined,
+        bdid: model.bdid ?? undefined,
+        ipsw: undefined,
+      };
+    });
 }
 
-// Returns firmware info for a given device (by flavor or model)
-async function getFirmwaresForDevice(deviceIdentifier: string, devices: SupportedDevice[]) {
-  const device = devices.find((d) => d.flavor === deviceIdentifier || d.model === deviceIdentifier);
-  console.error(`Found device: ${JSON.stringify(device)}`);
-  if (!device) return [];
-  return (device.firmwares || [])
-    .filter((fw: Firmware) => {
+// Returns firmware info for a given device
+function mapFirmwaresForDevice(device: Model, firmwares: ModelFirmware[]) {
+  return firmwares
+    .filter((fw) => {
       // Temporary so we don't have to worry about downloading extra firmwares on this domain
       if (device.type === 'ios') {
-        return ['22F76', '22F75', '22E252', '22E240', '22E239'].includes(fw.buildid);
+        return ['22F76', '22F75', '22E252', '22E240', '22E239'].includes(fw.buildId ?? '');
       } else {
         return true;
       }
@@ -169,11 +169,11 @@ async function getFirmwaresForDevice(deviceIdentifier: string, devices: Supporte
     .map((firmware) => ({
       type: device.type,
       os: firmware.version,
-      osbuild: firmware.buildid,
-      origFwPackageUrl: firmware.orig_url,
+      osbuild: firmware.buildId,
+      origFwPackageUrl: firmware.origUrl,
       filename: firmware.filename,
       url: firmware.url,
-      releasedate: firmware.releasedate,
-      rooted: firmware.rooted,
+      releasedate: firmware.releaseDate,
+      rooted: null,
     }));
 }

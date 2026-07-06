@@ -4,34 +4,44 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Corellium MCP is a Model Context Protocol (MCP) server that exposes 25+ tools for AI agents to manage Corellium mobile device emulation and run MATRIX security assessments. It communicates over stdio transport using the `@modelcontextprotocol/sdk`.
+Corellium MCP is a Model Context Protocol (MCP) server that exposes 70+ tools for AI agents to manage Corellium mobile device emulation and run MATRIX security assessments. It supports two transports: stdio (local, single user) and StreamableHTTP (hosted, per-request Bearer auth), both via the `@modelcontextprotocol/sdk`.
 
 ## Commands
 
 ```bash
-npm run dev          # Run locally with tsx (hot-reload)
-npm run build        # Compile TypeScript to dist/
+npm run dev          # Run locally with tsx (hot-reload, stdio)
+npm run dev:http     # Run locally with tsx (HTTP mode)
+npm run build        # Compile TypeScript to dist/ (tests excluded via tsconfig.build.json)
 npm start            # Run compiled dist/index.js
 npm run typecheck    # Type-check without emitting
+npm run test         # Unit tests (vitest)
 npm run lint         # Lint with Biome
 npm run lint:fix     # Auto-fix lint issues
 npm run format       # Format with Biome
 ```
 
-Requires Node.js >= 22. No test framework is currently configured.
+Requires Node.js >= 22.
 
 ## Environment Variables
 
-- `CORELLIUM_API_KEY` -- Bearer token for Corellium API authentication
-- `CORELLIUM_API_HOST` -- Base URL for Corellium API (e.g. `https://app.corellium.com`)
-
-Both are required; the server exits immediately if either is missing (`src/corellium.ts`).
+- `CORELLIUM_API_KEY` -- Bearer token (required in stdio mode)
+- `CORELLIUM_API_HOST` -- Base URL for the Corellium instance (required in stdio mode)
+- `MCP_PORT`, `MCP_COORDINATOR_URL`, `MCP_ALLOWED_ORIGINS`, `MCP_TLS_REJECT_UNAUTHORIZED` -- HTTP mode (see README)
 
 ## Architecture
 
 ### Entry Point & Server Setup
 
-`src/index.ts` creates an `McpServer`, registers all tools, and connects via `StdioServerTransport`. Each tool is independently registered through a `register*Tool(server)` function.
+`src/index.ts` creates an `McpServer`, registers all tools, and connects via `StdioServerTransport` (default) or the Express-based StreamableHTTP transport in `src/transports/http.ts` (`--http`). Each tool is independently registered through a `register*Tool(server)` function.
+
+### API access: the generated v3 SDK
+
+All tools call the Corellium API through `@corellium/sdk`, the official TypeScript client generated from the Corellium OpenAPI specification:
+
+- `getClientFromExtra(extra)` (`src/utils/getClientFromExtra.ts`) resolves the auth context (per-request token in HTTP mode, env vars in stdio mode) and returns a cached `CorelliumClient` (`src/client.ts`, 5-minute TTL per token hash).
+- Calls use the version-pinned surface with a single request object: `client.v3.instances.get({ instanceId })`.
+- `getConfigFromExtra(extra)` exists for tools that need a tag `*Api` class directly (Raw response variants, e.g. non-JSON bodies like the VPN config).
+- Exception: the MATRIX assessment tools still use raw axios via `getAuthFromExtra()` until the SDK exposes `client.v1.matrix.*` (pending upstream spec annotation). Do not add new axios calls.
 
 ### Tool Registration Pattern
 
@@ -40,14 +50,9 @@ Every tool follows the same structure in `src/tools/`:
 1. Export a `register<Name>Tool(server: McpServer)` function
 2. Call `server.registerTool(toolName, { title, description, inputSchema }, handler)`
 3. Input validation uses Zod schemas passed directly as `inputSchema`
-4. Handler returns `{ content: [{ type: 'text', text: JSON.stringify(...) }] }`
+4. Handler body: `const client = getClientFromExtra(extra)`, call the SDK, return `toolSuccess(result)`; on catch return `toolError(error)` (`src/utils/toolResult.ts`) — never throw
 5. Re-export from `src/tools/index.ts`
 6. Register in `src/index.ts`
-
-### Two API Integration Approaches
-
-- **Corellium SDK** (`corellium-typescript`): Used for standard operations -- devices, projects, apps. The singleton client is initialized in `src/corellium.ts`.
-- **Direct HTTP** (`axios`): Used for MATRIX assessment endpoints and file uploads where the SDK doesn't cover. These hit `${CORELLIUM_API_HOST}/api/v1/...` with Bearer token auth.
 
 ### MATRIX Assessment Workflow
 
@@ -68,6 +73,7 @@ list-devices → get-device-status → unlock-device → get-app-install-status 
 - Linting and formatting use **Biome** (not ESLint/Prettier)
 - Tool names use kebab-case (e.g. `create-device`, `list-supported-firmwares`)
 - Tool descriptions include `# Agent Notes` sections with cross-references to related tools
-- Error responses return `{ success: false, type: 'text', text: JSON.stringify({ error }) }` rather than throwing
+- Error responses return `toolError(error)` — MCP content with `isError: true`; HTTP failures carry `status` and the response body in `details`
 - `console.error` is used for logging (stdout is reserved for MCP protocol messages)
+- Unit tests live next to sources as `*.test.ts` (vitest); the tool-handler suite in `src/tools/tools.test.ts` is table-driven — add a case when adding a tool
 - All commits should be signed

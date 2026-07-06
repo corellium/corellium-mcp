@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
-import axios from 'axios';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 
 export function registerListProfilesTool(server: McpServer) {
   server.registerTool(
@@ -15,14 +15,11 @@ export function registerListProfilesTool(server: McpServer) {
     },
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const url = `${apiHost}/api/v1/instances/${instanceId}/agent/v1/profile/profiles`;
-        const response = await axios.get(url, {
-          headers: { Authorization: `Bearer ${apiKey}` },
-        });
-        return { content: [{ type: 'text', text: JSON.stringify(response.data) }] };
-      } catch (error: any) {
-        return { content: [{ type: 'text', text: JSON.stringify({ error: error.message }) }] };
+        const client = getClientFromExtra(extra);
+        const profiles = await client.v3.agent.profiles.list({ instanceId });
+        return toolSuccess(profiles);
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

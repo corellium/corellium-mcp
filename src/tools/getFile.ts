@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
-import axios from 'axios';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolError, ToolResult } from '../utils/toolResult';
 
 export function registerGetFileTool(server: McpServer) {
   server.registerTool(
@@ -14,17 +14,13 @@ export function registerGetFileTool(server: McpServer) {
         devicePath: z.string().describe('Path to the file on the device (e.g. /etc/hosts).'),
       },
     },
-    async ({ instanceId, devicePath }: { instanceId: string; devicePath: string }, extra) => {
+    async ({ instanceId, devicePath }: { instanceId: string; devicePath: string }, extra): Promise<ToolResult> => {
       try {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const url = `${apiHost}/api/v1/instances/${instanceId}/agent/v1/file/device/${encodeURIComponent(devicePath)}`;
-        const response = await axios.get(url, {
-          responseType: 'text',
-          headers: { Authorization: `Bearer ${apiKey}` },
-        });
-        return { content: [{ type: 'text', text: String(response.data) }] };
-      } catch (error: any) {
-        return { content: [{ type: 'text', text: JSON.stringify({ error: error.message }) }] };
+        const client = getClientFromExtra(extra);
+        const blob = await client.v3.agent.files.get({ instanceId, filePath: devicePath });
+        return { content: [{ type: 'text', text: await blob.text() }] };
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 import { z } from 'zod';
 
 export function registerGetDeviceStatusTool(server: McpServer) {
@@ -16,17 +17,12 @@ export function registerGetDeviceStatusTool(server: McpServer) {
       },
     },
     async ({ instanceId }: { instanceId: string }, extra) => {
-      const corellium = getClientFromExtra(extra);
       try {
-        const device = await corellium.device(instanceId);
-        const status = await device.get();
-        return {
-          content: [{ type: 'text', text: JSON.stringify(status.state) }],
-        };
-      } catch (error: any) {
-        return {
-          content: [{ type: 'text', text: JSON.stringify(error.message) }],
-        };
+        const client = getClientFromExtra(extra);
+        const state = await client.v3.instances.getState({ instanceId });
+        return toolSuccess(state);
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

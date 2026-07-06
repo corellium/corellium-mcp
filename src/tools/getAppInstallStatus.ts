@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
-import axios from 'axios';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 
 export function registerGetAppInstallStatusTool(server: McpServer) {
   server.registerTool(
@@ -19,22 +19,11 @@ export function registerGetAppInstallStatusTool(server: McpServer) {
     },
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const url = `${apiHost}/api/v1/instances/${instanceId}/agent/v1/app/ready`;
-        const response = await axios.get(url, {
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            'Content-Type': 'application/json',
-          },
-        });
-        return {
-          content: [{ type: 'text', text: JSON.stringify(response.data) }],
-        };
-      } catch (error: any) {
-        console.error(error);
-        return {
-          content: [{ success: false, type: 'text', text: JSON.stringify({ error: error.message }) }],
-        };
+        const client = getClientFromExtra(extra);
+        const result = await client.v3.agent.apps.getReady({ instanceId });
+        return toolSuccess(result);
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

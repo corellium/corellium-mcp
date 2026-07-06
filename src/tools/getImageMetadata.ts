@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getClientFromExtra } from '../utils/getClientFromExtra';
 import { z } from 'zod';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 
 export function registerGetImageMetadataTool(server: McpServer) {
   server.registerTool(
@@ -16,16 +17,12 @@ export function registerGetImageMetadataTool(server: McpServer) {
       },
     },
     async ({ imageId }: { imageId: string }, extra) => {
-      const corellium = getClientFromExtra(extra);
       try {
-        const image = await corellium.image.get(imageId);
-        return {
-          content: [{ type: 'text', text: JSON.stringify(image) }],
-        };
-      } catch (error: any) {
-        return {
-          content: [{ type: 'text', text: JSON.stringify(error.message) }],
-        };
+        const client = getClientFromExtra(extra);
+        const image = await client.v3.images.get({ imageId });
+        return toolSuccess(image);
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

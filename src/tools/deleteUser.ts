@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
-import axios from 'axios';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 
 export function registerDeleteUserTool(server: McpServer) {
   server.registerTool(
@@ -15,13 +15,11 @@ export function registerDeleteUserTool(server: McpServer) {
     },
     async ({ userId }: { userId: string }, extra) => {
       try {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const response = await axios.delete(`${apiHost}/api/v1/users/${userId}`, {
-          headers: { Authorization: `Bearer ${apiKey}` },
-        });
-        return { content: [{ type: 'text', text: JSON.stringify(response.data ?? { success: true }) }] };
-      } catch (error: any) {
-        return { content: [{ type: 'text', text: JSON.stringify({ error: error.message }) }] };
+        const client = getClientFromExtra(extra);
+        await client.v3.users.delete({ userId });
+        return toolSuccess({ success: true });
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

@@ -1,11 +1,12 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import axios from "axios";
 import { promises as fs } from "fs";
 import { join } from "path";
 import { tmpdir } from "os";
 import { randomUUID } from "crypto";
-import { getAuthFromExtra } from "../utils/getClientFromExtra";
+import { V3GetInstanceScreenshotFormatEnum } from "@corellium/sdk";
+import { getClientFromExtra } from "../utils/getClientFromExtra";
+import { toolError } from "../utils/toolResult";
 
 export function registerCreateScreenshotTool(server: McpServer) {
   server.registerTool(
@@ -48,38 +49,34 @@ export function registerCreateScreenshotTool(server: McpServer) {
       scale?: number;
     }, extra) => {
       try {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const params: Record<string, any> = {};
-        if (scale) params.scale = scale;
-        const url = `${apiHost}/api/v1/instances/${instanceId}/screenshot.${format}`;
-        const response = await axios.get(url, {
-          params,
-          responseType: "arraybuffer",
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-          },
+        const client = getClientFromExtra(extra);
+        const blob = await client.v3.instances.getScreenshot({
+          instanceId,
+          format:
+            format === "jpg"
+              ? V3GetInstanceScreenshotFormatEnum.Jpeg
+              : V3GetInstanceScreenshotFormatEnum.Png,
+          scale,
         });
+        const buffer = Buffer.from(await blob.arrayBuffer());
 
         // Generate a unique temporary file path
         const tempFileName = `screenshot_${instanceId}_${randomUUID()}.${format}`;
         const tempFilePath = join(tmpdir(), tempFileName);
 
         // Write the image data to the temporary file
-        await fs.writeFile(tempFilePath, Buffer.from(response.data));
+        await fs.writeFile(tempFilePath, buffer);
 
-        const base64Image = Buffer.from(response.data, "binary").toString("base64");
+        const base64Image = buffer.toString("base64");
         const mimeType = format === "jpg" ? "image/jpeg" : "image/png";
         return {
           content: [
-            { type: "image", data: base64Image, mimeType },
-            { type: "text", text: `Screenshot saved to temporary file: ${tempFilePath}` }
+            { type: "image" as const, data: base64Image, mimeType },
+            { type: "text" as const, text: `Screenshot saved to temporary file: ${tempFilePath}` }
           ],
         };
-      } catch (error: any) {
-        console.error(error);
-        return {
-          content: [{ success: false, type: "text", text: JSON.stringify(error.message) }],
-        };
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

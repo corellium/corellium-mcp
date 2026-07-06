@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 
 export function registerListDevicesTool(server: McpServer) {
   server.registerTool(
@@ -9,11 +10,13 @@ export function registerListDevicesTool(server: McpServer) {
       description: 'List all devices',
     },
     async (_args, extra) => {
-      const corellium = getClientFromExtra(extra);
-      const devices = await corellium.devices.list();
-      return {
-        content: [{ type: 'text', text: JSON.stringify(devices) }],
-      };
+      try {
+        const client = getClientFromExtra(extra);
+        const devices = await client.v3.instances.list({});
+        return toolSuccess(devices);
+      } catch (error) {
+        return toolError(error);
+      }
     }
   );
 }

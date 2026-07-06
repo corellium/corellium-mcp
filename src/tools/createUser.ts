@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
-import axios from 'axios';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 
 export function registerCreateUserTool(server: McpServer) {
   server.registerTool(
@@ -18,13 +18,13 @@ export function registerCreateUserTool(server: McpServer) {
     },
     async ({ email, name, password, administrator }: { email: string; name: string; password: string; administrator?: boolean }, extra) => {
       try {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const response = await axios.post(`${apiHost}/api/v1/users`, { email, name, password, administrator }, {
-          headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        const client = getClientFromExtra(extra);
+        const user = await client.v3.users.create({
+          createUserBody: { name, label: name, email, password, administrator },
         });
-        return { content: [{ type: 'text', text: JSON.stringify(response.data) }] };
-      } catch (error: any) {
-        return { content: [{ type: 'text', text: JSON.stringify({ error: error.message }) }] };
+        return toolSuccess(user);
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
-import axios from 'axios';
-import fs from 'fs';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
+import fs from 'node:fs';
 
 export function registerInstallProfileTool(server: McpServer) {
   server.registerTool(
@@ -18,19 +18,16 @@ export function registerInstallProfileTool(server: McpServer) {
     async ({ instanceId, profilePath }: { instanceId: string; profilePath: string }, extra) => {
       try {
         if (!fs.existsSync(profilePath)) {
-          return { content: [{ type: 'text', text: JSON.stringify({ error: `File not found: ${profilePath}` }) }] };
+          return toolError(new Error(`File not found: ${profilePath}`));
         }
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const url = `${apiHost}/api/v1/instances/${instanceId}/agent/v1/profile/install`;
-        const response = await axios.post(url, fs.createReadStream(profilePath), {
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            'Content-Type': 'application/octet-stream',
-          },
+        const client = getClientFromExtra(extra);
+        await client.v3.agent.profiles.install({
+          instanceId,
+          body: await fs.openAsBlob(profilePath),
         });
-        return { content: [{ type: 'text', text: JSON.stringify(response.data) }] };
-      } catch (error: any) {
-        return { content: [{ type: 'text', text: JSON.stringify({ error: error.message }) }] };
+        return toolSuccess({ success: true });
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

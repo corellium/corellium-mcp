@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
-import axios from 'axios';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 
 export function registerListRolesTool(server: McpServer) {
   server.registerTool(
@@ -12,13 +12,11 @@ export function registerListRolesTool(server: McpServer) {
     },
     async (_args, extra) => {
       try {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const response = await axios.get(`${apiHost}/api/v1/roles`, {
-          headers: { Authorization: `Bearer ${apiKey}` },
-        });
-        return { content: [{ type: 'text', text: JSON.stringify(response.data) }] };
-      } catch (error: any) {
-        return { content: [{ type: 'text', text: JSON.stringify({ error: error.message }) }] };
+        const client = getClientFromExtra(extra);
+        const roles = await client.v3.roles.list();
+        return toolSuccess(roles);
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

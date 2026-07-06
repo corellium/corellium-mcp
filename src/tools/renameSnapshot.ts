@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
-import axios from 'axios';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 
 export function registerRenameSnapshotTool(server: McpServer) {
   server.registerTool(
@@ -16,21 +16,14 @@ export function registerRenameSnapshotTool(server: McpServer) {
     },
     async ({ snapshotId, name }: { snapshotId: string; name: string }, extra) => {
       try {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const url = `${apiHost}/api/v1/snapshots/${snapshotId}`;
-        const response = await axios.patch(url, { name }, {
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-          },
+        const client = getClientFromExtra(extra);
+        const snapshot = await client.v3.snapshots.updateById({
+          snapshotId,
+          v3UpdateSnapshotRequest: { name },
         });
-        return {
-          content: [{ type: 'text', text: JSON.stringify(response.data) }],
-        };
-      } catch (error: any) {
-        console.error(error);
-        return {
-          content: [{ success: false, type: 'text', text: JSON.stringify({ error: error.message }) }],
-        };
+        return toolSuccess(snapshot);
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

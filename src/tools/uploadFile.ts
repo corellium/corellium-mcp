@@ -1,9 +1,9 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import fs from 'fs';
-import axios from 'axios';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 
 export function registerUploadFileTool(server: McpServer) {
   server.registerTool(
@@ -11,7 +11,7 @@ export function registerUploadFileTool(server: McpServer) {
     {
       title: 'Upload File',
       description: `Upload a file to a device.
-      
+
       ⚠️ Note: This tool is intended for uploading application files (such as IPA or APK files) or other files directly to a device.
       Do NOT use this tool to upload images like kernel, ramdisk, device tree, or wordlists for MATRIX assessments—instead, use the create-image tool for those.
       The localPath must be the full path to the file on the local machine. The devicePath must be a valid path on the device (e.g. /tmp/app.ipa). This tool validates the local file and provides detailed error feedback.
@@ -38,53 +38,24 @@ export function registerUploadFileTool(server: McpServer) {
       try {
         // Validate that the local file exists and is a file
         if (!fs.existsSync(localPath) || !fs.statSync(localPath).isFile()) {
-          return {
-            content: [{
-              type: 'text',
-              text: JSON.stringify({
-                success: false,
-                error: `Local file does not exist or is not a file: ${localPath}`,
-              }),
-            }],
-          };
+          return toolError(new Error(`Local file does not exist or is not a file: ${localPath}`));
         }
 
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const url = `${apiHost}/api/v1/instances/${instanceId}/agent/v1/file/device/${encodeURIComponent(devicePath)}`;
-
-        await axios.put(url, fs.createReadStream(localPath), {
-          headers: {
-            'Content-Type': 'application/octet-stream',
-            Authorization: `Bearer ${apiKey}`,
-          },
+        const client = getClientFromExtra(extra);
+        await client.v3.agent.files.upload({
+          instanceId,
+          filePath: devicePath,
+          body: await fs.openAsBlob(localPath),
         });
-        return {
-          content: [{
-            type: 'text',
-            text: JSON.stringify({
-              success: true,
-              message: `File uploaded successfully to ${devicePath} on instance ${instanceId}`,
-              devicePath,
-              instanceId,
-              fileName: path.basename(localPath),
-            }),
-          }],
-        };
-      } catch (error: any) {
-        // Extract error details if available
-        let errorMsg = error.message;
-        if (error.response) {
-          errorMsg = `HTTP ${error.response.status}: ${JSON.stringify(error.response.data)}`;
-        }
-        return {
-          content: [{
-            type: 'text',
-            text: JSON.stringify({
-              success: false,
-              error: `Failed to upload file: ${errorMsg}`,
-            }),
-          }],
-        };
+        return toolSuccess({
+          success: true,
+          message: `File uploaded successfully to ${devicePath} on instance ${instanceId}`,
+          devicePath,
+          instanceId,
+          fileName: path.basename(localPath),
+        });
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

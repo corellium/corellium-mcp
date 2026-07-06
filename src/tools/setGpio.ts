@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
-import axios from 'axios';
+import type { GpiosState } from '@corellium/sdk';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 
 export function registerSetGpioTool(server: McpServer) {
   server.registerTool(
@@ -16,20 +17,14 @@ export function registerSetGpioTool(server: McpServer) {
     },
     async ({ instanceId, gpios }: { instanceId: string; gpios: Record<string, number> }, extra) => {
       try {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const url = `${apiHost}/api/v1/instances/${instanceId}/gpios`;
-        const response = await axios.put(url, { gpios }, {
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-          },
+        const client = getClientFromExtra(extra);
+        const result = await client.v3.instances.setGpios({
+          instanceId,
+          gpiosState: gpios as unknown as GpiosState,
         });
-        return {
-          content: [{ type: 'text', text: JSON.stringify(response.data) }],
-        };
-      } catch (error: any) {
-        return {
-          content: [{ type: 'text', text: JSON.stringify({ error: error.message }) }],
-        };
+        return toolSuccess(result);
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

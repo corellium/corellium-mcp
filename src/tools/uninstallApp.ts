@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 
 export function registerUninstallAppTool(server: McpServer) {
   server.registerTool(
@@ -14,18 +15,12 @@ export function registerUninstallAppTool(server: McpServer) {
       },
     },
     async ({ instanceId, bundleId }: { instanceId: string; bundleId: string }, extra) => {
-      const corellium = getClientFromExtra(extra);
       try {
-        const device = await corellium.device(instanceId);
-        await device.app.uninstall(bundleId);
-        return {
-          content: [{ type: 'text', text: JSON.stringify({ success: true }) }],
-        };
-      } catch (error: any) {
-        console.error(error);
-        return {
-          content: [{ type: 'text', text: JSON.stringify({ error: error.message }) }],
-        };
+        const client = getClientFromExtra(extra);
+        await client.v3.agent.apps.uninstall({ instanceId, bundleId });
+        return toolSuccess({ success: true });
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

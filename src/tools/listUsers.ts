@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
-import axios from 'axios';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 
 export function registerListUsersTool(server: McpServer) {
   server.registerTool(
@@ -12,13 +12,13 @@ export function registerListUsersTool(server: McpServer) {
     },
     async (_args, extra) => {
       try {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const response = await axios.get(`${apiHost}/api/v1/users`, {
-          headers: { Authorization: `Bearer ${apiKey}` },
-        });
-        return { content: [{ type: 'text', text: JSON.stringify(response.data) }] };
-      } catch (error: any) {
-        return { content: [{ type: 'text', text: JSON.stringify({ error: error.message }) }] };
+        const client = getClientFromExtra(extra);
+        const teams = await client.v3.teams.list();
+        // Every user in the domain is a member of the implicit "all-users" team.
+        const allUsers = teams.results.find((team) => team.id === 'all-users')?.users ?? [];
+        return toolSuccess(allUsers);
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

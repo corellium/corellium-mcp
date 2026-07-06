@@ -9,6 +9,13 @@ declare global {
 }
 global.__basedir = __dirname;
 
+// MCP_TLS_REJECT_UNAUTHORIZED=0 allows a self-signed coordinator certificate.
+// Node's global fetch (used by the SDK and token verifier) only honors the
+// NODE_TLS_REJECT_UNAUTHORIZED env var, so map ours onto it before any request.
+if (process.env.MCP_TLS_REJECT_UNAUTHORIZED === '0') {
+  process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
+}
+
 function createServer(): McpServer {
   const server = new McpServer({
     name: 'corellium-mcp',

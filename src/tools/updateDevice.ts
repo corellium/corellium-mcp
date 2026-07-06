@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
-import axios from 'axios';
+import type { InstanceBootOptions, PatchInstanceOptions } from '@corellium/sdk';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 
 export function registerUpdateDeviceTool(server: McpServer) {
   server.registerTool(
@@ -17,25 +18,16 @@ export function registerUpdateDeviceTool(server: McpServer) {
     },
     async ({ instanceId, name, bootOptions }: { instanceId: string; name?: string; bootOptions?: Record<string, unknown> }, extra) => {
       try {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const body: Record<string, unknown> = {};
-        if (name !== undefined) body.name = name;
-        if (bootOptions !== undefined) body.bootOptions = bootOptions;
-
-        const url = `${apiHost}/api/v1/instances/${instanceId}`;
-        const response = await axios.patch(url, body, {
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-          },
-        });
-        return {
-          content: [{ type: 'text', text: JSON.stringify(response.data) }],
-        };
-      } catch (error: any) {
-        console.error(error);
-        return {
-          content: [{ type: 'text', text: JSON.stringify({ error: error.message }) }],
-        };
+        const client = getClientFromExtra(extra);
+        const patchInstanceOptions: PatchInstanceOptions = {};
+        if (name !== undefined) patchInstanceOptions.name = name;
+        if (bootOptions !== undefined) {
+          patchInstanceOptions.bootOptions = bootOptions as unknown as InstanceBootOptions;
+        }
+        const instance = await client.v3.instances.patch({ instanceId, patchInstanceOptions });
+        return toolSuccess(instance);
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

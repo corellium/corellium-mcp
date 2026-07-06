@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
-import axios from 'axios';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 
 export function registerGetSystemPropertyTool(server: McpServer) {
   server.registerTool(
@@ -16,20 +16,14 @@ export function registerGetSystemPropertyTool(server: McpServer) {
     },
     async ({ instanceId, property }: { instanceId: string; property: string }, extra) => {
       try {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const url = `${apiHost}/api/v1/instances/${instanceId}/agent/v1/system/getprop`;
-        const response = await axios.post(url, { property }, {
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-          },
+        const client = getClientFromExtra(extra);
+        const result = await client.v3.agent.system.getProp({
+          instanceId,
+          agentSystemGetPropBody: { property },
         });
-        return {
-          content: [{ type: 'text', text: JSON.stringify(response.data) }],
-        };
-      } catch (error: any) {
-        return {
-          content: [{ type: 'text', text: JSON.stringify({ error: error.message }) }],
-        };
+        return toolSuccess(result);
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

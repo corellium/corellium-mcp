@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
-import axios from 'axios';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 
 export function registerWriteFileTool(server: McpServer) {
   server.registerTool(
@@ -17,17 +17,15 @@ export function registerWriteFileTool(server: McpServer) {
     },
     async ({ instanceId, devicePath, content }: { instanceId: string; devicePath: string; content: string }, extra) => {
       try {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const url = `${apiHost}/api/v1/instances/${instanceId}/agent/v1/file/device/${encodeURIComponent(devicePath)}`;
-        const response = await axios.put(url, content, {
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            'Content-Type': 'application/octet-stream',
-          },
+        const client = getClientFromExtra(extra);
+        await client.v3.agent.files.upload({
+          instanceId,
+          filePath: devicePath,
+          body: new Blob([content]),
         });
-        return { content: [{ type: 'text', text: JSON.stringify(response.data ?? { success: true }) }] };
-      } catch (error: any) {
-        return { content: [{ type: 'text', text: JSON.stringify({ error: error.message }) }] };
+        return toolSuccess({ success: true });
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

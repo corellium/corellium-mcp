@@ -75,6 +75,17 @@ npm install
 npm run build
 ```
 
+### The @corellium/sdk dependency
+
+Tools call the Corellium API through `@corellium/sdk`, the official TypeScript client generated from the Corellium OpenAPI specification.
+
+The dependency is pinned exactly; to pick up API changes:
+
+```bash
+npm install --save-exact @corellium/sdk@<new version>
+npm run typecheck   # surfaces any breaking type changes — no manual schema edits needed
+```
+
 ---
 
 ## Configuration
@@ -418,6 +429,7 @@ npm run dev          # Run with tsx hot-reload (stdio mode)
 npm run dev:http     # Run with tsx hot-reload (HTTP mode)
 npm run build        # Compile TypeScript → dist/
 npm run typecheck    # Type-check without emitting
+npm run test         # Run unit tests (vitest)
 npm run lint         # Lint with Biome
 npm run lint:fix     # Auto-fix lint issues
 npm run format       # Format with Biome
@@ -427,8 +439,8 @@ npm run format       # Format with Biome
 
 1. Create `src/tools/myTool.ts` and export `registerMyTool(server: McpServer)`
 2. Use `server.registerTool(toolName, { title, description, inputSchema }, handler)` with a Zod schema for `inputSchema`
-3. Return `{ content: [{ type: 'text', text: JSON.stringify(result) }] }` from the handler
-4. On error, return `{ content: [{ type: 'text', text: JSON.stringify({ error }) }] }` — do not throw
+3. Call the API through the SDK: `const client = getClientFromExtra(extra)` then `await client.v3.<namespace>.<method>({ ... })`
+4. Return `toolSuccess(result)` from the handler; on error, return `toolError(error)` (from `src/utils/toolResult.ts`) — do not throw
 5. Add `export { registerMyTool }` to `src/tools/index.ts`
 6. Call `tools.registerMyTool(server)` in `src/index.ts`
 

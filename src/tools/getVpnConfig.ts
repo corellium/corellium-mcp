@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
-import axios from 'axios';
+import { ProjectsApi, V3GetProjectVpnConfigFormatEnum } from '@corellium/sdk';
+import { getConfigFromExtra } from '../utils/getClientFromExtra';
+import { toolError } from '../utils/toolResult';
 
 export function registerGetVpnConfigTool(server: McpServer) {
   server.registerTool(
@@ -15,14 +16,15 @@ export function registerGetVpnConfigTool(server: McpServer) {
     },
     async ({ projectId }: { projectId: string }, extra) => {
       try {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const response = await axios.get(`${apiHost}/api/v1/projects/${projectId}/vpnconfig/ovpn`, {
-          responseType: 'text',
-          headers: { Authorization: `Bearer ${apiKey}` },
+        const projectsApi = new ProjectsApi(getConfigFromExtra(extra));
+        const res = await projectsApi.v3GetProjectVpnConfigRaw({
+          projectId,
+          format: V3GetProjectVpnConfigFormatEnum.Ovpn,
         });
-        return { content: [{ type: 'text', text: String(response.data) }] };
-      } catch (error: any) {
-        return { content: [{ type: 'text', text: JSON.stringify({ error: error.message }) }] };
+        const config = await res.raw.text();
+        return { content: [{ type: 'text' as const, text: config }] };
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

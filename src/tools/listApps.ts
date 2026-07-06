@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 import { z } from 'zod';
 
 export function registerListAppsTool(server: McpServer) {
@@ -16,17 +17,12 @@ export function registerListAppsTool(server: McpServer) {
       },
     },
     async ({ instanceId }: { instanceId: string }, extra) => {
-      const corellium = getClientFromExtra(extra);
       try {
-        const device = await corellium.device(instanceId);
-        const apps = await device.app.list();
-        return {
-          content: [{ type: 'text', text: JSON.stringify(apps) }],
-        };
-      } catch (error: any) {
-        return {
-          content: [{ type: 'text', text: JSON.stringify(error.message) }],
-        };
+        const client = getClientFromExtra(extra);
+        const apps = await client.v3.agent.apps.list({ instanceId });
+        return toolSuccess(apps);
+      } catch (error) {
+        return toolError(error);
       }
     }
   );
