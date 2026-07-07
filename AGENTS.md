@@ -41,7 +41,7 @@ All tools call the Corellium API through `@corellium/sdk`, the official TypeScri
 - `getClientFromExtra(extra)` (`src/utils/getClientFromExtra.ts`) resolves the auth context (per-request token in HTTP mode, env vars in stdio mode) and returns a cached `CorelliumClient` (`src/client.ts`, 5-minute TTL per token hash).
 - Calls use the version-pinned surface with a single request object: `client.v3.instances.get({ instanceId })`.
 - `getConfigFromExtra(extra)` exists for tools that need a tag `*Api` class directly (Raw response variants, e.g. non-JSON bodies like the VPN config).
-- Exception: the MATRIX assessment tools still use raw axios via `getAuthFromExtra()` until the SDK exposes `client.v1.matrix.*` (pending upstream spec annotation). Do not add new axios calls.
+- MATRIX assessment tools use the version-pinned `client.v1.matrix.assessments.*` surface (the MATRIX service is a v1 proxy). Do not add raw HTTP calls; every tool goes through the SDK.
 
 ### Tool Registration Pattern
 

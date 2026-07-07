@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
-import axios from 'axios';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 
 export function registerListAssessmentsTool(server: McpServer) {
   server.registerTool(
@@ -18,22 +18,16 @@ export function registerListAssessmentsTool(server: McpServer) {
     },
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const url = `${apiHost}/api/v1/instances/${instanceId}/assessments`;
-        const response = await axios.get(url, {
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            'Content-Type': 'application/json',
-          },
+        const client = getClientFromExtra(extra);
+        // The MATRIX proxy path carries its own instance segment; for this
+        // tool the proxied instance and the listing target are the same device.
+        const assessments = await client.v1.matrix.assessments.list({
+          instanceId,
+          targetInstanceId: instanceId,
         });
-        return {
-          content: [{ type: 'text', text: JSON.stringify(response.data) }],
-        };
-      } catch (error: any) {
-        console.error(error);
-        return {
-          content: [{ success: false, type: 'text', text: JSON.stringify({ error: error.message }) }],
-        };
+        return toolSuccess(assessments);
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

@@ -6,7 +6,7 @@ vi.mock('../config', () => ({
   CORELLIUM_API_HOST: '',
 }));
 
-import { getAuthFromExtra, getClientFromExtra } from './getClientFromExtra';
+import { getClientFromExtra, getConfigFromExtra } from './getClientFromExtra';
 
 const authExtra = {
   authInfo: { token: 'user-token', clientId: 'user-1', scopes: [] },
@@ -22,15 +22,12 @@ describe('getClientFromExtra', () => {
   });
 });
 
-describe('getAuthFromExtra', () => {
-  it('returns the raw token and default host in HTTP mode', () => {
-    expect(getAuthFromExtra(authExtra)).toEqual({
-      apiKey: 'user-token',
-      apiHost: 'http://localhost:1111',
-    });
+describe('getConfigFromExtra', () => {
+  it('returns a Configuration with the default host basePath in HTTP mode', () => {
+    expect(getConfigFromExtra(authExtra).basePath).toBe('http://localhost:1111/api');
   });
 
   it('throws without auth context when env vars are unset', () => {
-    expect(() => getAuthFromExtra(undefined)).toThrow(/No authentication context/);
+    expect(() => getConfigFromExtra(undefined)).toThrow(/No authentication context/);
   });
 });

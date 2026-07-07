@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
-import axios from 'axios';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 
 export function registerStartAssessmentMonitoringTool(server: McpServer) {
   server.registerTool(
@@ -20,21 +20,11 @@ export function registerStartAssessmentMonitoringTool(server: McpServer) {
     },
     async ({ instanceId, assessmentId }: { instanceId: string, assessmentId: string }, extra) => {
       try {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const url = `${apiHost}/api/v1/services/matrix/${instanceId}/assessments/${assessmentId}/start`;
-        const response = await axios.post(url, {}, {
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-          },
-        });
-        return {
-          content: [{ type: 'text', text: JSON.stringify(response.data) }],
-        };
-      } catch (error: any) {
-        console.error(error);
-        return {
-          content: [{ success: false, type: 'text', text: JSON.stringify({ error: error.message }) }],
-        };
+        const client = getClientFromExtra(extra);
+        await client.v1.matrix.assessments.start({ instanceId, assessmentId });
+        return toolSuccess({ success: true, assessmentId });
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

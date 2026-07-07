@@ -1,8 +1,9 @@
+import fs from 'node:fs';
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
-import axios from 'axios';
-import fs from 'fs';
+import { DownloadReportFormatEnum } from '@corellium/sdk';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 
 export function registerDownloadMatrixTestResultsTool(server: McpServer) {
   server.registerTool(
@@ -22,29 +23,20 @@ export function registerDownloadMatrixTestResultsTool(server: McpServer) {
     },
     async ({ instanceId, assessmentId }: { instanceId: string, assessmentId: string }, extra) => {
       try {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const url = `${apiHost}/api/v1/services/matrix/${instanceId}/assessments/${assessmentId}/download?format=json`;
-        const response = await axios.get(url, {
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-          },
+        const client = getClientFromExtra(extra);
+        const report = await client.v1.matrix.assessments.downloadReport({
+          instanceId,
+          assessmentId,
+          format: DownloadReportFormatEnum.Json,
         });
         const resultsDir = `${global.__basedir}/../matrix_results`;
         if (!fs.existsSync(resultsDir)) {
           fs.mkdirSync(resultsDir, { recursive: true });
         }
-        const file = fs.createWriteStream(`${resultsDir}/${assessmentId}.json`);
-        file.write(JSON.stringify(response.data));
-        file.end();
-        file.close();
-        return {
-          content: [{ type: 'text', text: JSON.stringify(response.data) }],
-        };
-      } catch (error: any) {
-        console.error(error);
-        return {
-          content: [{ success: false, type: 'text', text: JSON.stringify({ error: error.message }) }],
-        };
+        fs.writeFileSync(`${resultsDir}/${assessmentId}.json`, report);
+        return toolSuccess(report);
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getAuthFromExtra } from '../utils/getClientFromExtra';
-import axios from 'axios';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError } from '../utils/toolResult';
 
 export function registerCreateAssessmentTool(server: McpServer) {
   server.registerTool(
@@ -32,25 +32,14 @@ export function registerCreateAssessmentTool(server: McpServer) {
     },
     async ({ instanceId, bundleId, wordlistId }: { instanceId: string, bundleId: string, wordlistId?: string }, extra) => {
       try {
-        const { apiKey, apiHost } = getAuthFromExtra(extra);
-        const url = `${apiHost}/api/v1/services/matrix/${instanceId}/assessments`;
-        const form = new FormData();
-        form.append("instanceId", instanceId);
-        form.append("bundleId", bundleId);
-        if (wordlistId) { form.append("wordlistId", wordlistId); }
-        const response = await axios.post(url, form, {
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-          },
+        const client = getClientFromExtra(extra);
+        const assessment = await client.v1.matrix.assessments.create({
+          instanceId,
+          createAssessmentInput: { instanceId, bundleId, wordlistId },
         });
-        return {
-          content: [{ type: 'text', text: JSON.stringify(response.data) }],
-        };
-      } catch (error: any) {
-        console.error(error);
-        return {
-          content: [{ success: false, type: 'text', text: JSON.stringify({ error: error.message }) }],
-        };
+        return toolSuccess(assessment);
+      } catch (error) {
+        return toolError(error);
       }
     }
   );

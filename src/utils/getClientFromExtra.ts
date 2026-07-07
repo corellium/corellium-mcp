@@ -60,13 +60,3 @@ export function getConfigFromExtra(extra?: ToolExtra): Configuration {
   return getCorelliumConfig(token, apiHost);
 }
 
-/**
- * Returns the API token and host for direct axios calls.
- *
- * Remaining consumers: the MATRIX assessment tools, which wait on
- * client.v1.matrix.* leaves in @corellium/sdk. Delete this once they migrate.
- */
-export function getAuthFromExtra(extra?: ToolExtra): { apiKey: string; apiHost: string } {
-  const { token, apiHost } = resolveAuth(extra);
-  return { apiKey: token, apiHost };
-}

@@ -25,7 +25,6 @@ function leafProxy(path: string[]): unknown {
 vi.mock('../utils/getClientFromExtra', () => ({
   getClientFromExtra: () => leafProxy(['client']),
   getConfigFromExtra: () => ({}),
-  getAuthFromExtra: () => ({ apiKey: 'k', apiHost: 'https://h' }),
 }));
 
 import { registerGetDeviceTool } from './getDevice';
@@ -33,6 +32,8 @@ import { registerStartDeviceTool } from './startDevice';
 import { registerListProjectsTool } from './listProjects';
 import { registerListSnapshotsTool } from './listSnapshots';
 import { registerDeleteSnapshotTool } from './deleteSnapshot';
+import { registerCreateAssessmentTool } from './createAssessment';
+import { registerListAssessmentsTool } from './listAssessments';
 
 beforeEach(() => {
   registered.clear();
@@ -89,6 +90,25 @@ const cases: Case[] = [
     expectedMethod: 'client.v3.snapshots.delete',
     expectedParams: { instanceId: 'i-4', snapshotId: 's-2' },
     resolves: undefined,
+  },
+  {
+    register: registerCreateAssessmentTool,
+    tool: 'create-assessment',
+    args: { instanceId: 'i-5', bundleId: 'com.example.app' },
+    expectedMethod: 'client.v1.matrix.assessments.create',
+    expectedParams: {
+      instanceId: 'i-5',
+      createAssessmentInput: { instanceId: 'i-5', bundleId: 'com.example.app' },
+    },
+    resolves: { id: 'a-1', status: 'new' },
+  },
+  {
+    register: registerListAssessmentsTool,
+    tool: 'list-assessments',
+    args: { instanceId: 'i-6' },
+    expectedMethod: 'client.v1.matrix.assessments.list',
+    expectedParams: { instanceId: 'i-6', targetInstanceId: 'i-6' },
+    resolves: { results: [], total: 0 },
   },
 ];
 
