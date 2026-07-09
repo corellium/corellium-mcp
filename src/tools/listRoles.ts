@@ -9,6 +9,10 @@ export function registerListRolesTool(server: McpServer) {
       title: 'List Roles',
       description: 'Lists all available roles that can be assigned to users on projects.',
       inputSchema: {},
+      annotations: {
+        readOnlyHint: true,
+        openWorldHint: false,
+      },
     },
     async (_args, extra) => {
       try {

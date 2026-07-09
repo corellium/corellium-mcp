@@ -9,6 +9,10 @@ export function registerListTeamsTool(server: McpServer) {
       title: 'List Teams',
       description: 'Lists all teams in the organization.',
       inputSchema: {},
+      annotations: {
+        readOnlyHint: true,
+        openWorldHint: false,
+      },
     },
     async (_args, extra) => {
       try {

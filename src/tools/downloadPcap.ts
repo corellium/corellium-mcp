@@ -14,6 +14,12 @@ export function registerDownloadPcapTool(server: McpServer) {
         instanceId: z.string().describe('The instance ID of the device.'),
         outputPath: z.string().describe('Local file path to save the PCAP file (e.g. /tmp/capture.pcap).'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId, outputPath }: { instanceId: string; outputPath: string }, extra) => {
       try {

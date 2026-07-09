@@ -14,6 +14,12 @@ export function registerSetPeripheralsTool(server: McpServer) {
         instanceId: z.string(),
         peripherals: z.record(z.unknown()).describe('Peripheral configuration object'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId, peripherals }: { instanceId: string; peripherals: Record<string, unknown> }, extra) => {
       try {

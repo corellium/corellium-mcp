@@ -12,6 +12,12 @@ export function registerStartDeviceTool(server: McpServer) {
       inputSchema: {
         instanceId: z.string().describe('The instance ID of the device to start.'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {

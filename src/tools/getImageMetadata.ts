@@ -15,6 +15,10 @@ export function registerGetImageMetadataTool(server: McpServer) {
           .string()
           .describe('The ID of the image to get the metadata of. Must be a valid image ID.'),
       },
+      annotations: {
+        readOnlyHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ imageId }: { imageId: string }, extra) => {
       try {

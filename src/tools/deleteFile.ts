@@ -13,6 +13,12 @@ export function registerDeleteFileTool(server: McpServer) {
         instanceId: z.string().describe('The instance ID of the device.'),
         devicePath: z.string().describe('Path to the file on the device to delete.'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId, devicePath }: { instanceId: string; devicePath: string }, extra) => {
       try {

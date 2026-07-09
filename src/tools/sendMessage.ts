@@ -14,6 +14,12 @@ export function registerSendMessageTool(server: McpServer) {
         instanceId: z.string().describe('The instance ID of the device to send a message to.'),
         text: z.string().describe('The message text to send to the device.'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId, text }: { instanceId: string; text: string }, extra) => {
       try {

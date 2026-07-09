@@ -12,6 +12,12 @@ export function registerRebootDeviceTool(server: McpServer) {
       inputSchema: {
         instanceId: z.string().describe('The instance ID of the device to reboot.'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {

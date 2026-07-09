@@ -15,6 +15,10 @@ export function registerGetDeviceStatusTool(server: McpServer) {
           .string()
           .describe('The instance ID of the device to get the status of. Must be a valid instance ID.'),
       },
+      annotations: {
+        readOnlyHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {

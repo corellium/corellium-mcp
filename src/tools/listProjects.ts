@@ -8,6 +8,10 @@ export function registerListProjectsTool(server: McpServer) {
     {
       title: 'List Projects',
       description: 'List all projects',
+      annotations: {
+        readOnlyHint: true,
+        openWorldHint: false,
+      },
     },
     async (_args, extra) => {
       try {

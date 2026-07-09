@@ -9,6 +9,10 @@ export function registerListUsersTool(server: McpServer) {
       title: 'List Users',
       description: 'Lists all users. Requires administrator privileges.',
       inputSchema: {},
+      annotations: {
+        readOnlyHint: true,
+        openWorldHint: false,
+      },
     },
     async (_args, extra) => {
       try {

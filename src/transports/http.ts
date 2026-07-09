@@ -8,8 +8,13 @@ import { verifyAccessToken } from '../auth/tokenVerifier';
 
 interface HttpServerOptions {
   port: number;
+  bindHost?: string;
   allowedOrigins?: string[];
 }
+
+// Sliding-window per-IP rate limit for /mcp requests.
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT_MAX_REQUESTS = 300;
 
 /**
  * Starts the MCP server with StreamableHTTP transport.
@@ -19,15 +24,52 @@ export async function startHttpServer(
   createServer: () => McpServer,
   options: HttpServerOptions
 ): Promise<void> {
-  const { port, allowedOrigins } = options;
+  const { port, bindHost = '127.0.0.1', allowedOrigins } = options;
   const app = express();
   app.use(express.json());
 
   // Map of sessionId → transport (for reconnects)
   const transports = new Map<string, StreamableHTTPServerTransport>();
 
+  // Origin validation (DNS-rebinding protection): a browser-initiated request
+  // carries an Origin header — reject it unless explicitly allowlisted.
+  // Non-browser MCP clients send no Origin and pass through.
+  const originGuard: express.RequestHandler = (req, res, next) => {
+    const origin = req.headers.origin;
+    if (!origin || allowedOrigins?.includes(origin)) {
+      next();
+      return;
+    }
+    res.status(403).json({ error: 'Origin not allowed' });
+  };
+
+  // Per-IP sliding-window rate limit.
+  const requestLog = new Map<string, number[]>();
+  const rateLimit: express.RequestHandler = (req, res, next) => {
+    const ip = req.ip ?? 'unknown';
+    const now = Date.now();
+    const windowStart = now - RATE_LIMIT_WINDOW_MS;
+    const timestamps = (requestLog.get(ip) ?? []).filter((t) => t > windowStart);
+    if (timestamps.length >= RATE_LIMIT_MAX_REQUESTS) {
+      res.status(429).json({ error: 'Too many requests' });
+      return;
+    }
+    timestamps.push(now);
+    requestLog.set(ip, timestamps);
+    // Drop stale IPs so the map doesn't grow unbounded
+    if (requestLog.size > 10000) {
+      for (const [key, ts] of requestLog) {
+        if (!ts.some((t) => t > windowStart)) {
+          requestLog.delete(key);
+        }
+      }
+    }
+    next();
+  };
+
   // Bearer auth middleware — validates Corellium API tokens
-  const authMiddleware = requireBearerAuth({ verifier: { verifyAccessToken } });
+  const bearerAuth = requireBearerAuth({ verifier: { verifyAccessToken } });
+  const authMiddleware = [originGuard, rateLimit, bearerAuth];
 
   // Health check — no auth required
   app.get('/health', (_req, res) => {
@@ -35,7 +77,7 @@ export async function startHttpServer(
   });
 
   // MCP POST — initialize new session or handle existing
-  app.post('/mcp', authMiddleware, async (req, res) => {
+  app.post('/mcp', authMiddleware, async (req: express.Request, res: express.Response) => {
     const sessionId = req.headers['mcp-session-id'] as string | undefined;
 
     try {
@@ -68,6 +110,17 @@ export async function startHttpServer(
         return;
       }
 
+      if (sessionId) {
+        // Unknown or terminated session: 404 tells spec-conformant clients to
+        // re-initialize (sessions are in-memory and vanish on restart).
+        res.status(404).json({
+          jsonrpc: '2.0',
+          error: { code: -32001, message: 'Session not found' },
+          id: null,
+        });
+        return;
+      }
+
       res.status(400).json({
         jsonrpc: '2.0',
         error: { code: -32000, message: 'Bad Request: provide mcp-session-id or send initialize' },
@@ -82,7 +135,7 @@ export async function startHttpServer(
   });
 
   // MCP GET — SSE stream for an existing session
-  app.get('/mcp', authMiddleware, async (req, res) => {
+  app.get('/mcp', authMiddleware, async (req: express.Request, res: express.Response) => {
     const sessionId = req.headers['mcp-session-id'] as string | undefined;
     if (!sessionId || !transports.has(sessionId)) {
       res.status(404).json({ error: 'Session not found' });
@@ -92,7 +145,7 @@ export async function startHttpServer(
   });
 
   // MCP DELETE — terminate session
-  app.delete('/mcp', authMiddleware, async (req, res) => {
+  app.delete('/mcp', authMiddleware, async (req: express.Request, res: express.Response) => {
     const sessionId = req.headers['mcp-session-id'] as string | undefined;
     if (sessionId && transports.has(sessionId)) {
       await transports.get(sessionId)!.handleRequest(req, res);
@@ -102,8 +155,8 @@ export async function startHttpServer(
   });
 
   await new Promise<void>((resolve, reject) => {
-    const httpServer = app.listen(port, () => {
-      console.error(`Corellium MCP server listening on http://0.0.0.0:${port}/mcp`);
+    const httpServer = app.listen(port, bindHost, () => {
+      console.error(`Corellium MCP server listening on http://${bindHost}:${port}/mcp`);
       resolve();
     });
     httpServer.on('error', reject);

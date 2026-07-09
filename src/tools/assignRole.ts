@@ -14,6 +14,12 @@ export function registerAssignRoleTool(server: McpServer) {
         userId: z.string().describe('The user ID to assign the role to.'),
         roleId: z.enum(['admin', '_member_']).describe('Role to assign: admin or _member_.'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ projectId, userId, roleId }: { projectId: string; userId: string; roleId: string }, extra) => {
       try {

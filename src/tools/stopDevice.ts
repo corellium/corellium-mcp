@@ -12,6 +12,12 @@ export function registerStopDeviceTool(server: McpServer) {
       inputSchema: {
         instanceId: z.string().describe('The instance ID of the device to stop.'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {

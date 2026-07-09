@@ -18,6 +18,12 @@ export function registerRunMatrixTestTool(server: McpServer) {
         instanceId: z.string().describe('The instance ID of the device to assess. Must be a valid instance ID.'),
         assessmentId: z.string().describe('The ID of the assessment to monitor. Must be a valid assessment ID.'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId, assessmentId }: { instanceId: string, assessmentId: string }, extra) => {
       try {

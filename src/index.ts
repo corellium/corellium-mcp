@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import * as tools from './tools';
-import { MCP_PORT, MCP_ALLOWED_ORIGINS, CORELLIUM_API_KEY, CORELLIUM_API_HOST } from './config';
+import { MCP_PORT, MCP_BIND_HOST, MCP_ALLOWED_ORIGINS, CORELLIUM_API_KEY, CORELLIUM_API_HOST } from './config';
 import { startHttpServer } from './transports/http';
 
 declare global {
@@ -17,13 +17,11 @@ if (process.env.MCP_TLS_REJECT_UNAUTHORIZED === '0') {
 }
 
 function createServer(): McpServer {
+  // Tool capabilities (tools.listChanged) are auto-declared by registerTool();
+  // no other server features (logging, resources, prompts) are implemented.
   const server = new McpServer({
     name: 'corellium-mcp',
     version: '1.0.0',
-    capabilities: {
-      logging: {},
-      tools: {},
-    },
   });
 
   // Workflow helper — register first so agents discover it early
@@ -139,6 +137,7 @@ if (useHttp) {
   console.error(`Starting Corellium MCP server (HTTP mode) on port ${MCP_PORT}`);
   startHttpServer(createServer, {
     port: MCP_PORT,
+    bindHost: MCP_BIND_HOST,
     allowedOrigins: MCP_ALLOWED_ORIGINS,
   }).catch((err) => {
     console.error('Failed to start HTTP server:', err);

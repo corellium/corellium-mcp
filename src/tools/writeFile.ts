@@ -14,6 +14,12 @@ export function registerWriteFileTool(server: McpServer) {
         devicePath: z.string().describe('Path on the device to write to (e.g. /tmp/config.json).'),
         content: z.string().describe('Content to write to the file.'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId, devicePath, content }: { instanceId: string; devicePath: string; content: string }, extra) => {
       try {

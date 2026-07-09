@@ -12,6 +12,10 @@ export function registerGetConsoleLogTool(server: McpServer) {
       inputSchema: {
         instanceId: z.string().describe('The instance ID of the device.'),
       },
+      annotations: {
+        readOnlyHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {

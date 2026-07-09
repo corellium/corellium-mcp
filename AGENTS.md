@@ -26,7 +26,7 @@ Requires Node.js >= 22.
 
 - `CORELLIUM_API_KEY` -- Bearer token (required in stdio mode)
 - `CORELLIUM_API_HOST` -- Base URL for the Corellium instance (required in stdio mode)
-- `MCP_PORT`, `MCP_COORDINATOR_URL`, `MCP_ALLOWED_ORIGINS`, `MCP_TLS_REJECT_UNAUTHORIZED` -- HTTP mode (see README)
+- `MCP_PORT`, `MCP_BIND_HOST`, `MCP_COORDINATOR_URL`, `MCP_ALLOWED_ORIGINS`, `MCP_TLS_REJECT_UNAUTHORIZED` -- HTTP mode (see README)
 
 ## Architecture
 
@@ -48,11 +48,12 @@ All tools call the Corellium API through `@corellium/sdk`, the official TypeScri
 Every tool follows the same structure in `src/tools/`:
 
 1. Export a `register<Name>Tool(server: McpServer)` function
-2. Call `server.registerTool(toolName, { title, description, inputSchema }, handler)`
+2. Call `server.registerTool(toolName, { title, description, inputSchema, annotations }, handler)`
 3. Input validation uses Zod schemas passed directly as `inputSchema`
-4. Handler body: `const client = getClientFromExtra(extra)`, call the SDK, return `toolSuccess(result)`; on catch return `toolError(error)` (`src/utils/toolResult.ts`) — never throw
-5. Re-export from `src/tools/index.ts`
-6. Register in `src/index.ts`
+4. `annotations` declares the MCP behavior hints: `readOnlyHint: true` for list/get tools; mutating tools set `destructiveHint` and `idempotentHint`; all Corellium tools are `openWorldHint: false`
+5. Handler body: `const client = getClientFromExtra(extra)`, call the SDK, return `toolSuccess(result)`; on catch return `toolError(error)` (`src/utils/toolResult.ts`) — never throw
+6. Re-export from `src/tools/index.ts`
+7. Register in `src/index.ts`
 
 ### MATRIX Assessment Workflow
 

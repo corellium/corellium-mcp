@@ -9,6 +9,7 @@ User=stack
 Environment=NODE_ENV=production
 Environment=MCP_COORDINATOR_URL=http://localhost:1111
 Environment=MCP_PORT=3100
+Environment=MCP_BIND_HOST=0.0.0.0
 WorkingDirectory=/usr/share/corellium/corellium-mcp
 ExecStart=/usr/bin/node dist/index.js --http
 Restart=always

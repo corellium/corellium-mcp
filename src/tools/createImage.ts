@@ -34,6 +34,12 @@ export function registerCreateImageTool(server: McpServer) {
         project: z.string().optional().describe("Project ID"),
         instance: z.string().describe("Instance ID"),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async ({ type, encoding, name, file, encapsulated, project, instance }: { type: string, encoding: string, name: string, file: string, encapsulated?: boolean, project?: string, instance?: string }, extra) => {
       try {

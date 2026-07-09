@@ -5,11 +5,11 @@ import { toolSuccess, toolError } from '../utils/toolResult';
 
 import type { Model, ModelFirmware } from '@corellium/sdk';
 
-// Add cache variables
-let cachedSupportedDevices: any = null;
-let cachedSupportedFirmwares: any = null;
-let cacheTimestamp: number = 0;
+// Response caches, keyed by the request argument (device type / device name)
+// so different arguments never serve each other's entries.
 const CACHE_DURATION_MS = 5 * 60 * 1000; // 5 minutes
+const deviceCache = new Map<string, { data: ReturnType<typeof filterSupportedDevices>; at: number }>();
+const firmwareCache = new Map<string, { data: ReturnType<typeof mapFirmwaresForDevice>; at: number }>();
 
 type supportedDevicesSchema = z.infer<typeof supportedDevicesSchema>;
 
@@ -50,25 +50,25 @@ export function registerListSupportedDevicesTool(server: McpServer) {
         - ipsw: The ipsw of the device
       `,
       inputSchema: {
-        type: z.literal('ios').or(z.literal('android')),
+        type: z.enum(['ios', 'android']).describe('Device category to list: "ios" or "android".'),
       },
       annotations: {
-        title: "List Corellium Supported Devices By Provided Device Type",
-        openWorldHint: true,
-        idempotentHint: true,
-      }
+        readOnlyHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ type }: { type: string }, extra) => {
       try {
         const now = Date.now();
-        if (cachedSupportedDevices && now - cacheTimestamp < CACHE_DURATION_MS) {
-          return { content: [], structuredContent: { result: cachedSupportedDevices } };
+        const cached = deviceCache.get(type);
+        if (cached && now - cached.at < CACHE_DURATION_MS) {
+          return toolSuccess(cached.data);
         }
         const client = getClientFromExtra(extra);
         const models = await client.v3.models.list();
-        cachedSupportedDevices = filterSupportedDevices(type, models);
-        cacheTimestamp = now;
-        return toolSuccess(cachedSupportedDevices as supportedDevicesSchema);
+        const devices = filterSupportedDevices(type, models);
+        deviceCache.set(type, { data: devices, at: now });
+        return toolSuccess(devices);
       } catch (error) {
         return toolError(error);
       }
@@ -109,25 +109,30 @@ export function registerListSupportedFirmwaresTool(server: McpServer) {
         - rooted: The rooted of the firmware
       `,
       inputSchema: {
-        device: z.string(), // flavor or model
+        device: z.string().describe('Device flavor (e.g. "ranchu", "iphone17a") or model (e.g. "iPhone18,4").'),
+      },
+      annotations: {
+        readOnlyHint: true,
+        openWorldHint: false,
       },
     },
     async ({ device }: { device: string }, extra) => {
       try {
         const now = Date.now();
-        if (!cachedSupportedFirmwares || now - cacheTimestamp >= CACHE_DURATION_MS) {
-          const client = getClientFromExtra(extra);
-          const models = await client.v3.models.list();
-          const matched = models.find((m) => m.flavor === device || m.model === device);
-          if (!matched) {
-            cachedSupportedFirmwares = [];
-          } else {
-            const firmwares = await client.v3.models.getSoftware({ model: matched.flavor });
-            cachedSupportedFirmwares = mapFirmwaresForDevice(matched, firmwares);
-          }
-          cacheTimestamp = now;
+        const cached = firmwareCache.get(device);
+        if (cached && now - cached.at < CACHE_DURATION_MS) {
+          return toolSuccess(cached.data);
         }
-        return toolSuccess(cachedSupportedFirmwares as supportedFirmwaresSchema);
+        const client = getClientFromExtra(extra);
+        const models = await client.v3.models.list();
+        const matched = models.find((m) => m.flavor === device || m.model === device);
+        let firmwaresForDevice: ReturnType<typeof mapFirmwaresForDevice> = [];
+        if (matched) {
+          const firmwares = await client.v3.models.getSoftware({ model: matched.flavor });
+          firmwaresForDevice = mapFirmwaresForDevice(matched, firmwares);
+        }
+        firmwareCache.set(device, { data: firmwaresForDevice, at: now });
+        return toolSuccess(firmwaresForDevice);
       } catch (error) {
         return toolError(error);
       }

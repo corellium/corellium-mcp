@@ -8,6 +8,10 @@ export function registerListDevicesTool(server: McpServer) {
     {
       title: 'List Devices',
       description: 'List all devices',
+      annotations: {
+        readOnlyHint: true,
+        openWorldHint: false,
+      },
     },
     async (_args, extra) => {
       try {

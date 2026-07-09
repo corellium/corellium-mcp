@@ -12,6 +12,10 @@ export function registerGetPeripheralsTool(server: McpServer) {
       inputSchema: {
         instanceId: z.string(),
       },
+      annotations: {
+        readOnlyHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {

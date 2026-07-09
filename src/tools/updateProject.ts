@@ -15,6 +15,12 @@ export function registerUpdateProjectTool(server: McpServer) {
         name: z.string().optional().describe('New name for the project.'),
         quotas: z.object({ cores: z.number().int().optional() }).optional().describe('Resource quotas (e.g. { cores: 8 }).'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ projectId, name, quotas }: { projectId: string; name?: string; quotas?: { cores?: number } }, extra) => {
       try {

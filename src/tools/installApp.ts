@@ -22,6 +22,12 @@ export function registerInstallAppTool(server: McpServer) {
           .string()
           .describe('The path to the app to install. Must be a valid path on the device. E.g. /tmp/app.ipa'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId, path }: { instanceId: string; path: string }, extra) => {
       try {

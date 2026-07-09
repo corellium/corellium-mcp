@@ -12,6 +12,12 @@ export function registerCreateProjectTool(server: McpServer) {
       inputSchema: {
         name: z.string(),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async ({ name }: { name: string }, extra) => {
       try {

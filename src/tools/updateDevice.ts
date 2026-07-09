@@ -15,6 +15,12 @@ export function registerUpdateDeviceTool(server: McpServer) {
         name: z.string().optional().describe('New name for the device.'),
         bootOptions: z.record(z.unknown()).optional().describe('Boot options object (e.g. { wifiMac, ssid0, modelId }).'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId, name, bootOptions }: { instanceId: string; name?: string; bootOptions?: Record<string, unknown> }, extra) => {
       try {

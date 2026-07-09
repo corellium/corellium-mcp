@@ -12,6 +12,10 @@ export function registerListProjectDevicesTool(server: McpServer) {
       inputSchema: {
         projectId: z.string().describe('The project ID to list devices for.'),
       },
+      annotations: {
+        readOnlyHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ projectId }: { projectId: string }, extra) => {
       try {

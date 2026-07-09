@@ -38,6 +38,12 @@ export function registerCreateScreenshotTool(server: McpServer) {
             "The scale of the screenshot (e.g., a value of 2 means half size). Defaults to 1 (full size)."
           ),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({
       instanceId,

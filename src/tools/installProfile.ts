@@ -14,6 +14,12 @@ export function registerInstallProfileTool(server: McpServer) {
         instanceId: z.string().describe('The instance ID of the iOS device.'),
         profilePath: z.string().describe('Local path to the .mobileconfig profile file to install.'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId, profilePath }: { instanceId: string; profilePath: string }, extra) => {
       try {

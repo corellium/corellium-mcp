@@ -13,6 +13,12 @@ export function registerRotateDeviceTool(server: McpServer) {
         instanceId: z.string().describe('The instance ID of the device to rotate.'),
         orientation: z.number().int().min(0).max(3).describe('Rotation: 0=portrait, 1=landscape-left, 2=portrait-upside-down, 3=landscape-right.'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId, orientation }: { instanceId: string; orientation: number }, extra) => {
       try {

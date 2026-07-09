@@ -12,6 +12,12 @@ export function registerDeleteDeviceTool(server: McpServer) {
       inputSchema: {
         instanceId: z.string(),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {

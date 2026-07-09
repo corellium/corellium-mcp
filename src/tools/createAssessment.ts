@@ -29,6 +29,12 @@ export function registerCreateAssessmentTool(server: McpServer) {
           .optional()
           .describe('The wordlist to use for the assessment. If not provided, no wordlist will be used.'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId, bundleId, wordlistId }: { instanceId: string, bundleId: string, wordlistId?: string }, extra) => {
       try {

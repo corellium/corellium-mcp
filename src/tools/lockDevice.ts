@@ -12,6 +12,12 @@ export function registerLockDeviceTool(server: McpServer) {
       inputSchema: {
         instanceId: z.string().describe('The instance ID of the device to lock.'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {

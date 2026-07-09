@@ -16,6 +16,10 @@ export function registerGetAppInstallStatusTool(server: McpServer) {
       inputSchema: {
         instanceId: z.string().describe('The instance ID of the device to assess. Must be a valid instance ID.'),
       },
+      annotations: {
+        readOnlyHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {

@@ -13,6 +13,12 @@ export function registerRenameSnapshotTool(server: McpServer) {
         snapshotId: z.string().describe('The ID of the snapshot to rename.'),
         name: z.string().describe('New name for the snapshot.'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ snapshotId, name }: { snapshotId: string; name: string }, extra) => {
       try {

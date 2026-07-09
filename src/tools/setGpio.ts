@@ -14,6 +14,12 @@ export function registerSetGpioTool(server: McpServer) {
         instanceId: z.string(),
         gpios: z.record(z.number()).describe('Object mapping GPIO pin names to values (e.g. { "1": 1, "2": 0 })'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId, gpios }: { instanceId: string; gpios: Record<string, number> }, extra) => {
       try {

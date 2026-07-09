@@ -112,6 +112,10 @@ export function registerHelperTool(server: McpServer) {
         The output is a structured array of steps, each with the tool name, prompt, required parameters, and sequencing notes.
       `,
       inputSchema: {},
+      annotations: {
+        readOnlyHint: true,
+        openWorldHint: false,
+      },
     },
     async () => {
       return {

@@ -27,6 +27,12 @@ export function registerCreateDeviceTool(server: McpServer) {
         osbuild: z.string(),
         origFwPackageUrl: z.string(),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async ({
       project,

@@ -13,6 +13,12 @@ export function registerCreateSnapshotTool(server: McpServer) {
         instanceId: z.string().describe('The instance ID of the device.'),
         name: z.string().describe('Name for the snapshot.'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId, name }: { instanceId: string; name: string }, extra) => {
       try {

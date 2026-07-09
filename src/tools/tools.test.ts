@@ -8,9 +8,11 @@ type ToolHandler = (args: Record<string, unknown>, extra: unknown) => Promise<{
 }>;
 
 const registered = new Map<string, ToolHandler>();
+const registeredMeta = new Map<string, Record<string, unknown>>();
 const fakeServer = {
-  registerTool: (name: string, _meta: unknown, handler: ToolHandler) => {
+  registerTool: (name: string, meta: Record<string, unknown>, handler: ToolHandler) => {
     registered.set(name, handler);
+    registeredMeta.set(name, meta);
   },
 } as never;
 
@@ -34,9 +36,12 @@ import { registerListSnapshotsTool } from './listSnapshots';
 import { registerDeleteSnapshotTool } from './deleteSnapshot';
 import { registerCreateAssessmentTool } from './createAssessment';
 import { registerListAssessmentsTool } from './listAssessments';
+import { registerDeleteDeviceTool } from './deleteDevice';
+import { registerListDevicesTool } from './listDevices';
 
 beforeEach(() => {
   registered.clear();
+  registeredMeta.clear();
   sdkCall.mockReset();
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
@@ -143,5 +148,19 @@ describe.each(cases)('$tool', ({ register, tool, args, expectedMethod, expectedP
     expect(result.isError).toBe(true);
     const payload = JSON.parse(result.content[0].text!);
     expect(payload.status).toBe(403);
+  });
+});
+
+describe('tool annotations', () => {
+  it('marks list tools read-only', () => {
+    registerListDevicesTool(fakeServer);
+    const annotations = registeredMeta.get('list-devices')?.annotations as Record<string, unknown>;
+    expect(annotations).toMatchObject({ readOnlyHint: true, openWorldHint: false });
+  });
+
+  it('marks delete tools destructive', () => {
+    registerDeleteDeviceTool(fakeServer);
+    const annotations = registeredMeta.get('delete-device')?.annotations as Record<string, unknown>;
+    expect(annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, openWorldHint: false });
   });
 });

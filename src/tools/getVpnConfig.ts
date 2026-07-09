@@ -13,6 +13,10 @@ export function registerGetVpnConfigTool(server: McpServer) {
       inputSchema: {
         projectId: z.string().describe('The project ID to get the VPN configuration for.'),
       },
+      annotations: {
+        readOnlyHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ projectId }: { projectId: string }, extra) => {
       try {

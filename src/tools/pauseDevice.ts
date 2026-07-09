@@ -12,6 +12,12 @@ export function registerPauseDeviceTool(server: McpServer) {
       inputSchema: {
         instanceId: z.string().describe('The instance ID of the device to pause.'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {

@@ -12,6 +12,12 @@ export function registerDeleteUserTool(server: McpServer) {
       inputSchema: {
         userId: z.string().describe('The ID of the user to delete.'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ userId }: { userId: string }, extra) => {
       try {

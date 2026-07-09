@@ -33,6 +33,12 @@ export function registerUploadFileTool(server: McpServer) {
             'The local path of the file to upload. Must be a valid full path to the file on the local machine. E.g. /Users/user/Downloads/app.ipa'
           ),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId, devicePath, localPath }: { instanceId: string; devicePath: string; localPath: string }, extra) => {
       try {

@@ -13,6 +13,12 @@ export function registerRestoreSnapshotTool(server: McpServer) {
         instanceId: z.string().describe('The instance ID of the device.'),
         snapshotId: z.string().describe('The ID of the snapshot to restore.'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId, snapshotId }: { instanceId: string; snapshotId: string }, extra) => {
       try {

@@ -13,6 +13,12 @@ export function registerRunAppTool(server: McpServer) {
         instanceId: z.string().describe('The instance ID of the device to run the app on.'),
         bundleId: z.string().describe('The bundle ID of the app to run (e.g. com.example.app).'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId, bundleId }: { instanceId: string; bundleId: string }, extra) => {
       try {

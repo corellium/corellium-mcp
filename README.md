@@ -97,8 +97,9 @@ All configuration is via environment variables.
 | `CORELLIUM_API_KEY` | Yes (stdio) | — | Bearer token for Corellium API authentication |
 | `CORELLIUM_API_HOST` | Yes (stdio) | — | Base URL of your Corellium instance (e.g. `https://app.corellium.com`) |
 | `MCP_PORT` | No | `3100` | TCP port for HTTP mode |
+| `MCP_BIND_HOST` | No | `127.0.0.1` | Interface to bind in HTTP mode. Set `0.0.0.0` only behind a reverse proxy or container ingress |
 | `MCP_COORDINATOR_URL` | No | `CORELLIUM_API_HOST` | URL used for token validation in HTTP mode (defaults to coordinator on `localhost:1111` in controller deployments) |
-| `MCP_ALLOWED_ORIGINS` | No | — | Comma-separated list of allowed CORS origins for HTTP mode |
+| `MCP_ALLOWED_ORIGINS` | No | — | Comma-separated list of allowed browser origins for HTTP mode. Requests carrying an `Origin` header not on this list are rejected (DNS-rebinding protection); non-browser clients are unaffected |
 
 > **Security note:** Never commit API keys. Use a `.env` file (excluded from version control) or a secrets manager.
 
@@ -487,6 +488,7 @@ backend corellium_mcp
 |---|---|
 | `NODE_ENV` | `production` |
 | `MCP_PORT` | `3100` |
+| `MCP_BIND_HOST` | `0.0.0.0` (behind the controller reverse proxy) |
 | `MCP_COORDINATOR_URL` | Internal coordinator URL (e.g. `http://localhost:1111`) |
 | `MCP_ALLOWED_ORIGINS` | Comma-separated allowed CORS origins (optional) |
 

@@ -13,6 +13,12 @@ export function registerKillAppTool(server: McpServer) {
         instanceId: z.string().describe('The instance ID of the device.'),
         bundleId: z.string().describe('The bundle ID of the app to kill.'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId, bundleId }: { instanceId: string; bundleId: string }, extra) => {
       try {

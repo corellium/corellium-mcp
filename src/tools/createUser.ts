@@ -15,6 +15,12 @@ export function registerCreateUserTool(server: McpServer) {
         password: z.string().describe('Initial password for the new user.'),
         administrator: z.boolean().optional().default(false).describe('Grant administrator privileges.'),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
     },
     async ({ email, name, password, administrator }: { email: string; name: string; password: string; administrator?: boolean }, extra) => {
       try {

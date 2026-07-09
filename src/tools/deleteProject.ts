@@ -12,6 +12,12 @@ export function registerDeleteProjectTool(server: McpServer) {
       inputSchema: {
         project: z.string(),
       },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ project }: { project: string }, extra) => {
       try {

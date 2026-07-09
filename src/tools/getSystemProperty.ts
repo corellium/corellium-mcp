@@ -13,6 +13,10 @@ export function registerGetSystemPropertyTool(server: McpServer) {
         instanceId: z.string(),
         property: z.string().describe('Android system property name (e.g. ro.build.version.release)'),
       },
+      annotations: {
+        readOnlyHint: true,
+        openWorldHint: false,
+      },
     },
     async ({ instanceId, property }: { instanceId: string; property: string }, extra) => {
       try {
