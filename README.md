@@ -1,6 +1,6 @@
 # Corellium MCP
 
-A [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server that exposes **70+ tools** for AI agents to manage Corellium virtual mobile devices, run MATRIX security assessments, and administer platform resources.
+A [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server that exposes **72 tools** for AI agents to manage Corellium virtual mobile devices, run MATRIX security assessments, and administer platform resources.
 
 ## Table of Contents
 
@@ -36,6 +36,11 @@ A [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server that ex
 - [Architecture](#architecture)
 - [Development](#development)
 - [Deployment](#deployment)
+- [Compatibility](#compatibility)
+- [Known Limitations](#known-limitations)
+- [Troubleshooting](#troubleshooting)
+- [Contributing](#contributing)
+- [License](#license)
 
 ---
 
@@ -86,6 +91,8 @@ npm install --save-exact @corellium/sdk@<new version>
 npm run typecheck   # surfaces any breaking type changes — no manual schema edits needed
 ```
 
+The `@modelcontextprotocol/sdk` dependency determines the MCP protocol revision the server negotiates; bump it with `npm update @modelcontextprotocol/sdk` and re-run the test suite.
+
 ---
 
 ## Configuration
@@ -98,10 +105,13 @@ All configuration is via environment variables.
 | `CORELLIUM_API_HOST` | Yes (stdio) | — | Base URL of your Corellium instance (e.g. `https://app.corellium.com`) |
 | `MCP_PORT` | No | `3100` | TCP port for HTTP mode |
 | `MCP_BIND_HOST` | No | `127.0.0.1` | Interface to bind in HTTP mode. Set `0.0.0.0` only behind a reverse proxy or container ingress |
-| `MCP_COORDINATOR_URL` | No | `CORELLIUM_API_HOST` | URL used for token validation in HTTP mode (defaults to coordinator on `localhost:1111` in controller deployments) |
+| `MCP_COORDINATOR_URL` | No | `CORELLIUM_API_HOST`, else `http://localhost:1111` | URL used for token validation in HTTP mode. The `localhost:1111` fallback applies only to controller-hosted deployments |
 | `MCP_ALLOWED_ORIGINS` | No | — | Comma-separated list of allowed browser origins for HTTP mode. Requests carrying an `Origin` header not on this list are rejected (DNS-rebinding protection); non-browser clients are unaffected |
+| `MCP_TLS_REJECT_UNAUTHORIZED` | No | (verification on) | Set to `0` to accept a self-signed coordinator certificate. Scoped to Corellium/coordinator requests only. **Do not set in production** — it disables certificate verification for those calls |
 
 > **Security note:** Never commit API keys. Use a `.env` file (excluded from version control) or a secrets manager.
+
+> **HTTP mode restriction:** Some tools read from or write to the **server's** local filesystem via a caller-supplied path. In HTTP (multi-user) mode this would be a remote filesystem-access primitive, so they are guarded: `download-pcap`, `upload-file`, `create-image`, and `install-profile` are disabled over HTTP and return an `isError` result; `download-matrix-test-results` and `create-screenshot` still return their data inline over HTTP but skip the local-file write. Use stdio mode (local, single-user) for local-file operations.
 
 ---
 
@@ -152,12 +162,14 @@ Build and run with the pre-configured Dockerfile (HTTP mode, port 3100):
 
 ```bash
 docker build -t corellium-mcp .
+
 docker run -p 3100:3100 \
   -e MCP_COORDINATOR_URL=https://app.corellium.com \
   corellium-mcp
 ```
 
-The container runs `node dist/index.js --http` by default.
+The build compiles TypeScript to `dist/` inside the image and the container runs
+`node dist/index.js --http` by default.
 
 ---
 
@@ -182,7 +194,7 @@ Add the following to your Claude Desktop MCP configuration (`claude_desktop_conf
 }
 ```
 
-Or using `npx` (after publishing to npm):
+Or using `npx` (once the package is published to npm):
 
 ```json
 {
@@ -305,10 +317,10 @@ Authorization: Bearer <your-api-key>
 | Tool | Description |
 |------|-------------|
 | `get-console-log` | Retrieve the device console/serial log |
-| `enable-core-trace` | Enable CoreTrace kernel instrumentation (iOS) |
-| `disable-core-trace` | Disable CoreTrace |
-| `enable-hyper-trace` | Enable HyperTrace low-level tracing |
-| `disable-hyper-trace` | Disable HyperTrace |
+| `enable-coretrace` | Enable CoreTrace kernel instrumentation (iOS) |
+| `disable-coretrace` | Disable CoreTrace |
+| `enable-hypertrace` | Enable HyperTrace low-level tracing (iOS) |
+| `disable-hypertrace` | Disable HyperTrace |
 | `get-kernel-panics` | Retrieve kernel panic logs from the device |
 
 ### System & Configuration
@@ -395,7 +407,7 @@ list-devices
 src/
 ├── index.ts              # Entry point: creates McpServer, registers all tools, selects transport
 ├── config.ts             # Environment variable config
-├── client.ts             # Corellium SDK singleton client
+├── client.ts             # Corellium SDK client factory (cached per token+host)
 ├── auth/
 │   └── tokenVerifier.ts  # Validates Bearer tokens via Corellium coordinator
 ├── transports/
@@ -410,10 +422,12 @@ src/
 
 ### API Integration
 
-The server uses two approaches to call the Corellium API:
+Every tool calls the Corellium API through a single client: `@corellium/sdk`, the official TypeScript client generated from the Corellium OpenAPI specification. There are no raw HTTP calls.
 
-- **Corellium TypeScript SDK** (`corellium-typescript`): Used for devices, projects, apps, and most standard operations. A singleton client is initialized once using `CORELLIUM_API_KEY` + `CORELLIUM_API_HOST`.
-- **Direct HTTP via Axios**: Used for MATRIX assessment endpoints and file uploads not covered by the SDK. Requests hit `${CORELLIUM_API_HOST}/api/v1/...` with `Authorization: Bearer` headers.
+- `getClientFromExtra(extra)` (`src/utils/getClientFromExtra.ts`) resolves the auth context — the per-request Bearer token in HTTP mode, or `CORELLIUM_API_KEY` in stdio mode — and returns a `CorelliumClient` cached per token+host hash with a 5-minute TTL (`src/client.ts`).
+- Tools call the top-level SDK facade with a single request object, e.g. `client.instances.get({ instanceId })`, `client.projects.list({ limit, offset })`, `client.matrix.assessments.list({ ... })`.
+- Responses and errors are shaped by `src/utils/toolResult.ts`: `toolSuccess` returns JSON text content (capped in size); `toolError` returns MCP content with `isError: true`, and for HTTP failures includes the `status` and response `details`.
+- Coordinator/API requests go through a single `fetch` wrapper (`src/utils/tls.ts`) that applies a default request timeout and, when `MCP_TLS_REJECT_UNAUTHORIZED=0`, scopes self-signed-certificate acceptance to Corellium calls only (never the whole process).
 
 ### Transport Modes
 
@@ -431,25 +445,29 @@ npm run dev:http     # Run with tsx hot-reload (HTTP mode)
 npm run build        # Compile TypeScript → dist/
 npm run typecheck    # Type-check without emitting
 npm run test         # Run unit tests (vitest)
-npm run lint         # Lint with Biome
-npm run lint:fix     # Auto-fix lint issues
-npm run format       # Format with Biome
+npm run lint         # Lint src/ with Biome
+npm run lint:fix     # Auto-fix lint issues in src/
+npm run format       # Format src/ with Biome
+npm run format:check # Check src/ formatting without writing
 ```
+
+Biome is configured in `biome.json` and scoped to `src/`; it never touches build output in `dist/`.
 
 **Adding a new tool:**
 
 1. Create `src/tools/myTool.ts` and export `registerMyTool(server: McpServer)`
 2. Use `server.registerTool(toolName, { title, description, inputSchema }, handler)` with a Zod schema for `inputSchema`
-3. Call the API through the SDK: `const client = getClientFromExtra(extra)` then `await client.v3.<namespace>.<method>({ ... })`
+3. Call the API through the SDK: `const client = getClientFromExtra(extra)` then `await client.<namespace>.<method>({ ... })`
 4. Return `toolSuccess(result)` from the handler; on error, return `toolError(error)` (from `src/utils/toolResult.ts`) — do not throw
 5. Add `export { registerMyTool }` to `src/tools/index.ts`
 6. Call `tools.registerMyTool(server)` in `src/index.ts`
 
 **Conventions:**
 - Tool names: kebab-case (e.g. `create-device`)
-- Tool descriptions: include an `# Agent Notes` section with cross-references to related tools
+- Tool descriptions: plain prose; cross-reference related tools by name where it helps an agent sequence calls
+- Annotations: set `readOnlyHint: true` on list/get tools; `destructiveHint`/`idempotentHint` on mutating tools; `openWorldHint: false` throughout
 - Logging: use `console.error` only — stdout is reserved for MCP protocol messages
-- Linting/formatting: Biome (not ESLint/Prettier)
+- Linting/formatting: Biome (not ESLint/Prettier), scoped to `src/`
 
 ---
 
@@ -496,6 +514,42 @@ backend corellium_mcp
 
 ---
 
+## Compatibility
+
+- **MCP protocol revision:** negotiated by the bundled `@modelcontextprotocol/sdk` (currently supports up to `2025-11-25`, negotiating the highest revision the client offers). The server implements the `tools` capability with `listChanged`; it does not implement `resources`, `prompts`, `logging`, `sampling`, cancellation, or progress.
+- **Transports:** stdio and StreamableHTTP (with SSE). Verified against the MCP Inspector and stdio MCP clients such as Claude Desktop.
+- **Runtime:** Node.js >= 22.
+
+---
+
+## Known Limitations
+
+- **stdio-only filesystem tools.** `download-pcap`, `upload-file`, `create-image`, and `install-profile` operate on the server's local filesystem and are disabled over HTTP; `download-matrix-test-results` and `create-screenshot` skip their local-file write over HTTP but still return their data inline (see the Configuration note). Use stdio mode for local-file operations.
+- **iOS-only tools on Android devices.** `install-profile`, `list-profiles`, `enable-hypertrace`/`disable-hypertrace`, and `lock-device`/`unlock-device` may return an error such as `Unimplemented type/operation` on Android instances — the underlying operation is not supported by that platform.
+- **No structured output schemas.** Tools return JSON-encoded text content; `outputSchema`/`structuredContent` are not yet declared. Large text responses (e.g. `get-console-log`, `get-file`) are truncated at ~1 MB with a marker.
+- **Pagination.** List tools return the API's paginated envelope (`{ results, count, total, limit, offset, hasMore }`). Pass `limit`/`offset` to page through large result sets.
+
+---
+
+## Troubleshooting
+
+| Symptom | Likely cause / fix |
+|---|---|
+| HTTP request returns `401` with `WWW-Authenticate` | Missing or invalid Bearer token — supply a valid Corellium API key in the `Authorization` header. |
+| HTTP request returns `403 Origin not allowed` | A browser `Origin` header is not in `MCP_ALLOWED_ORIGINS`. Add the origin, or call from a non-browser client (which sends no `Origin`). |
+| HTTP request returns `404 Session not found` | The `Mcp-Session-Id` is unknown or expired (sessions are in-memory and reset on restart) — re-initialize the session. |
+| `download-pcap`/`upload-file`/`create-image`/`install-profile` return an `isError` about stdio mode | These tools are disabled over HTTP by design — run the server in stdio mode. |
+| TLS/certificate errors against a self-signed coordinator | Set `MCP_TLS_REJECT_UNAUTHORIZED=0` (development only; scoped to Corellium calls). |
+| A tool returns `Unimplemented type/operation` | The operation is not supported on that device platform (e.g. an iOS-only tool called on Android). |
+
+---
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, conventions, and the tool-authoring guide, and [SECURITY.md](SECURITY.md) to report a vulnerability. Changes of note are recorded in [CHANGELOG.md](CHANGELOG.md).
+
+---
+
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE).

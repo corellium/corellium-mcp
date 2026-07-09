@@ -24,7 +24,7 @@ export function registerWriteFileTool(server: McpServer) {
     async ({ instanceId, devicePath, content }: { instanceId: string; devicePath: string; content: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v3.agent.files.upload({
+        await client.agent.files.upload({
           instanceId,
           filePath: devicePath,
           body: new Blob([content]),

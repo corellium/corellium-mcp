@@ -24,9 +24,13 @@ function leafProxy(path: string[]): unknown {
     apply: (_t, _this, args) => sdkCall(path.join('.'), ...args),
   });
 }
+// HTTP mode is simulated per-test via the mocked isHttpRequest below.
+let httpMode = false;
 vi.mock('../utils/getClientFromExtra', () => ({
   getClientFromExtra: () => leafProxy(['client']),
   getConfigFromExtra: () => ({}),
+  getTenantKey: () => 'test-tenant',
+  isHttpRequest: () => httpMode,
 }));
 
 import { registerGetDeviceTool } from './getDevice';
@@ -38,11 +42,17 @@ import { registerCreateAssessmentTool } from './createAssessment';
 import { registerListAssessmentsTool } from './listAssessments';
 import { registerDeleteDeviceTool } from './deleteDevice';
 import { registerListDevicesTool } from './listDevices';
+import { registerSetGpioTool } from './setGpio';
+import { registerDownloadPcapTool } from './downloadPcap';
+import { registerUploadFileTool } from './uploadFile';
+import { registerInstallProfileTool } from './installProfile';
+import { registerListSupportedFirmwaresTool } from './listSupported';
 
 beforeEach(() => {
   registered.clear();
   registeredMeta.clear();
   sdkCall.mockReset();
+  httpMode = false;
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
@@ -61,7 +71,7 @@ const cases: Case[] = [
     register: registerGetDeviceTool,
     tool: 'get-device',
     args: { instanceId: 'i-1' },
-    expectedMethod: 'client.v3.instances.get',
+    expectedMethod: 'client.instances.get',
     expectedParams: { instanceId: 'i-1' },
     resolves: { id: 'i-1', state: 'on' },
   },
@@ -69,7 +79,7 @@ const cases: Case[] = [
     register: registerStartDeviceTool,
     tool: 'start-device',
     args: { instanceId: 'i-2' },
-    expectedMethod: 'client.v3.instances.start',
+    expectedMethod: 'client.instances.start',
     expectedParams: { instanceId: 'i-2' },
     resolves: undefined,
   },
@@ -77,14 +87,14 @@ const cases: Case[] = [
     register: registerListProjectsTool,
     tool: 'list-projects',
     args: {},
-    expectedMethod: 'client.v3.projects.list',
+    expectedMethod: 'client.projects.list',
     resolves: [{ id: 'p-1' }],
   },
   {
     register: registerListSnapshotsTool,
     tool: 'list-snapshots',
     args: { instanceId: 'i-3' },
-    expectedMethod: 'client.v3.snapshots.list',
+    expectedMethod: 'client.snapshots.list',
     expectedParams: { instanceId: 'i-3' },
     resolves: [{ id: 's-1', name: 'clean' }],
   },
@@ -92,7 +102,7 @@ const cases: Case[] = [
     register: registerDeleteSnapshotTool,
     tool: 'delete-snapshot',
     args: { instanceId: 'i-4', snapshotId: 's-2' },
-    expectedMethod: 'client.v3.snapshots.delete',
+    expectedMethod: 'client.snapshots.delete',
     expectedParams: { instanceId: 'i-4', snapshotId: 's-2' },
     resolves: undefined,
   },
@@ -100,7 +110,7 @@ const cases: Case[] = [
     register: registerCreateAssessmentTool,
     tool: 'create-assessment',
     args: { instanceId: 'i-5', bundleId: 'com.example.app' },
-    expectedMethod: 'client.v1.matrix.assessments.create',
+    expectedMethod: 'client.matrix.assessments.create',
     expectedParams: {
       instanceId: 'i-5',
       createAssessmentInput: { instanceId: 'i-5', bundleId: 'com.example.app' },
@@ -111,9 +121,25 @@ const cases: Case[] = [
     register: registerListAssessmentsTool,
     tool: 'list-assessments',
     args: { instanceId: 'i-6' },
-    expectedMethod: 'client.v1.matrix.assessments.list',
+    expectedMethod: 'client.matrix.assessments.list',
     expectedParams: { instanceId: 'i-6', targetInstanceId: 'i-6' },
     resolves: { results: [], total: 0 },
+  },
+  {
+    register: registerListDevicesTool,
+    tool: 'list-devices',
+    args: { limit: 10, offset: 20 },
+    expectedMethod: 'client.instances.list',
+    expectedParams: { limit: 10, offset: 20 },
+    resolves: { results: [], count: 0, total: 0 },
+  },
+  {
+    register: registerSetGpioTool,
+    tool: 'set-gpio',
+    args: { instanceId: 'i-7', gpios: { led: { bitCount: 1, banks: [[1]] } } },
+    expectedMethod: 'client.instances.setGpios',
+    expectedParams: { instanceId: 'i-7', gpiosState: { led: { bitCount: 1, banks: [[1]] } } },
+    resolves: { led: { bitCount: 1, banks: [[1]] } },
   },
 ];
 
@@ -162,5 +188,85 @@ describe('tool annotations', () => {
     registerDeleteDeviceTool(fakeServer);
     const annotations = registeredMeta.get('delete-device')?.annotations as Record<string, unknown>;
     expect(annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, openWorldHint: false });
+  });
+});
+
+// Regression: list-supported-firmwares must resolve the argument by flavor
+// first, then query the software endpoint by the matched model's `model` field.
+// (An Android flavor and its model are both "ranchu"; an iOS flavor "iphone17"
+// maps to model "iPhone18,3", and the software endpoint 404s on the flavor.)
+describe('list-supported-firmwares device resolution', () => {
+  it('resolves an iOS flavor and queries software by the model field', async () => {
+    sdkCall.mockResolvedValueOnce([
+      { flavor: 'iphone17', model: 'iPhone18,3', type: 'ios' },
+      { flavor: 'iphone17a', model: 'iPhone18,4', type: 'ios' },
+    ]);
+    sdkCall.mockResolvedValueOnce([
+      { version: '18.0', buildId: 'b1', origUrl: 'u', filename: 'f', url: 'u', releaseDate: null },
+    ]);
+
+    registerListSupportedFirmwaresTool(fakeServer);
+    const handler = registered.get('list-supported-firmwares');
+    const result = await handler!({ device: 'iphone17' }, {});
+
+    expect(result.isError).toBeUndefined();
+    const getSoftwareCall = sdkCall.mock.calls.find(([m]) => m === 'client.models.getSoftware');
+    expect(getSoftwareCall).toBeDefined();
+    // Must query by the matched model ("iPhone18,3"), not the flavor.
+    expect(getSoftwareCall![1]).toEqual({ model: 'iPhone18,3' });
+  });
+
+  it('resolves an Android flavor whose model is shared across flavors', async () => {
+    sdkCall.mockResolvedValueOnce([
+      { flavor: 'google-nexus-4', model: 'ranchu', type: 'android' },
+      { flavor: 'ranchu', model: 'ranchu', type: 'android' },
+    ]);
+    sdkCall.mockResolvedValueOnce([
+      { version: '14.0.0', buildId: 'r75', origUrl: 'u', filename: 'f', url: 'u', releaseDate: null },
+    ]);
+
+    registerListSupportedFirmwaresTool(fakeServer);
+    const handler = registered.get('list-supported-firmwares');
+    const result = await handler!({ device: 'ranchu' }, {});
+
+    expect(result.isError).toBeUndefined();
+    const getSoftwareCall = sdkCall.mock.calls.find(([m]) => m === 'client.models.getSoftware');
+    expect(getSoftwareCall![1]).toEqual({ model: 'ranchu' });
+  });
+
+  it('returns iOS firmwares without a hardcoded build-id allowlist', async () => {
+    sdkCall.mockResolvedValueOnce([{ flavor: 'iphone17a', model: 'iPhone18,4', type: 'ios' }]);
+    sdkCall.mockResolvedValueOnce([
+      { version: '18.0', buildId: 'ZZZZZ', origUrl: 'u', filename: 'f', url: 'u', releaseDate: null },
+    ]);
+
+    registerListSupportedFirmwaresTool(fakeServer);
+    const handler = registered.get('list-supported-firmwares');
+    const result = await handler!({ device: 'iphone17a' }, {});
+
+    const firmwares = JSON.parse(result.content[0].text!);
+    expect(firmwares).toHaveLength(1); // not filtered out by an allowlist
+    expect(firmwares[0].osbuild).toBe('ZZZZZ');
+  });
+});
+
+// Local-filesystem tools are a remote read/write primitive over HTTP; they must
+// refuse to run when the request arrived over the HTTP transport.
+describe('filesystem tools gated in HTTP mode', () => {
+  const fsTools: Array<[string, (s: never) => void, Record<string, unknown>]> = [
+    ['download-pcap', registerDownloadPcapTool, { instanceId: 'i-1', outputPath: '/tmp/x.pcap' }],
+    ['upload-file', registerUploadFileTool, { instanceId: 'i-1', devicePath: '/tmp/a', localPath: '/tmp/b' }],
+    ['install-profile', registerInstallProfileTool, { instanceId: 'i-1', profilePath: '/tmp/p.mobileconfig' }],
+  ];
+
+  it.each(fsTools)('%s returns isError over HTTP and never calls the SDK', async (tool, register, args) => {
+    httpMode = true;
+    register(fakeServer);
+    const handler = registered.get(tool);
+    const result = await handler!(args, { authInfo: { token: 't' } });
+
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain('stdio');
+    expect(sdkCall).not.toHaveBeenCalled();
   });
 });

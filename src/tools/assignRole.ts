@@ -24,7 +24,7 @@ export function registerAssignRoleTool(server: McpServer) {
     async ({ projectId, userId, roleId }: { projectId: string; userId: string; roleId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v3.roles.projects.addUser({ projectId, userId, roleId });
+        await client.roles.projects.addUser({ projectId, userId, roleId });
         return toolSuccess({ success: true });
       } catch (error) {
         return toolError(error);

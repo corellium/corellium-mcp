@@ -28,7 +28,7 @@ export function registerUpdateProjectTool(server: McpServer) {
         const projectPatchInput: ProjectPatchInput = {};
         if (name !== undefined) projectPatchInput.name = name;
         if (quotas?.cores !== undefined) projectPatchInput.quotas = { cores: quotas.cores };
-        const project = await client.v3.projects.patch({ projectId, projectPatchInput });
+        const project = await client.projects.patch({ projectId, projectPatchInput });
         return toolSuccess(project);
       } catch (error) {
         return toolError(error);

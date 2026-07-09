@@ -24,7 +24,7 @@ export function registerSendInputTool(server: McpServer) {
     async ({ instanceId, events }: { instanceId: string; events: Record<string, unknown>[] }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const result = await client.v3.instances.sendInput({
+        const result = await client.instances.sendInput({
           instanceId,
           instanceInputRequest: events as unknown as InstanceInputRequest[],
         });

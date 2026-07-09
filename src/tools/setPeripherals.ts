@@ -24,7 +24,7 @@ export function registerSetPeripheralsTool(server: McpServer) {
     async ({ instanceId, peripherals }: { instanceId: string; peripherals: Record<string, unknown> }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const result = await client.v3.instances.setPeripherals({
+        const result = await client.instances.setPeripherals({
           instanceId,
           peripheralsData: peripherals as PeripheralsData,
         });

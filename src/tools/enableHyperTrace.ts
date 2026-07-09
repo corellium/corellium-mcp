@@ -22,7 +22,7 @@ export function registerEnableHyperTraceTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v3.hyperTrace.start({ instanceId, btraceEnableOptions: {} });
+        await client.hyperTrace.start({ instanceId, btraceEnableOptions: {} });
         return toolSuccess({ success: true, instanceId });
       } catch (error) {
         return toolError(error);

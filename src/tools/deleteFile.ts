@@ -23,7 +23,7 @@ export function registerDeleteFileTool(server: McpServer) {
     async ({ instanceId, devicePath }: { instanceId: string; devicePath: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v3.agent.files.delete({ instanceId, filePath: devicePath });
+        await client.agent.files.delete({ instanceId, filePath: devicePath });
         return toolSuccess({ success: true });
       } catch (error) {
         return toolError(error);

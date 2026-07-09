@@ -23,7 +23,7 @@ export function registerRestoreSnapshotTool(server: McpServer) {
     async ({ instanceId, snapshotId }: { instanceId: string; snapshotId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v3.snapshots.restore({ instanceId, snapshotId });
+        await client.snapshots.restore({ instanceId, snapshotId });
         return toolSuccess({ success: true, snapshotId });
       } catch (error) {
         return toolError(error);

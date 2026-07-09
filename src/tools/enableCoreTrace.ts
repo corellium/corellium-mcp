@@ -22,7 +22,7 @@ export function registerEnableCoreTraceTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v3.coreTrace.start({ instanceId });
+        await client.coreTrace.start({ instanceId });
         return toolSuccess({ success: true, instanceId });
       } catch (error) {
         return toolError(error);

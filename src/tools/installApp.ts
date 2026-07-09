@@ -32,7 +32,7 @@ export function registerInstallAppTool(server: McpServer) {
     async ({ instanceId, path }: { instanceId: string; path: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v3.agent.apps.install({
+        await client.agent.apps.install({
           instanceId,
           agentInstallBody: { path },
         });

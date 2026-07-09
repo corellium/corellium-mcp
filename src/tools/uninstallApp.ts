@@ -23,7 +23,7 @@ export function registerUninstallAppTool(server: McpServer) {
     async ({ instanceId, bundleId }: { instanceId: string; bundleId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v3.agent.apps.uninstall({ instanceId, bundleId });
+        await client.agent.apps.uninstall({ instanceId, bundleId });
         return toolSuccess({ success: true });
       } catch (error) {
         return toolError(error);

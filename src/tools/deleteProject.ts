@@ -22,7 +22,7 @@ export function registerDeleteProjectTool(server: McpServer) {
     async ({ project }: { project: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v3.projects.delete({ projectId: project });
+        await client.projects.delete({ projectId: project });
         return toolSuccess({ success: true, projectId: project });
       } catch (error) {
         return toolError(error);

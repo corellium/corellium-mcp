@@ -24,7 +24,7 @@ export function registerSendMessageTool(server: McpServer) {
     async ({ instanceId, text }: { instanceId: string; text: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v3.instances.injectMessage({
+        await client.instances.injectMessage({
           instanceId,
           messageBody: { message: text } as MessageBody,
         });

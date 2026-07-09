@@ -1,5 +1,5 @@
 import type { Configuration, CorelliumClient } from '@corellium/sdk';
-import { getCorelliumClient, getCorelliumConfig } from '../client';
+import { getCorelliumClient, getCorelliumConfig, hashToken } from '../client';
 import { CORELLIUM_API_KEY, CORELLIUM_API_HOST } from '../config';
 
 /**
@@ -17,6 +17,16 @@ interface AuthInfo {
 interface ToolExtra {
   authInfo?: AuthInfo;
   [key: string]: unknown;
+}
+
+/**
+ * True when the tool call arrived over the HTTP transport (the bearer-auth
+ * middleware populated `extra.authInfo`). stdio calls have no `authInfo`.
+ * Used to gate tools that touch the server's local filesystem, which is safe
+ * for a single local user but a remote read/write primitive over HTTP.
+ */
+export function isHttpRequest(extra?: ToolExtra): boolean {
+  return !!extra?.authInfo?.token;
 }
 
 /**
@@ -58,5 +68,15 @@ export function getClientFromExtra(extra?: ToolExtra): CorelliumClient {
 export function getConfigFromExtra(extra?: ToolExtra): Configuration {
   const { token, apiHost } = resolveAuth(extra);
   return getCorelliumConfig(token, apiHost);
+}
+
+/**
+ * Stable per-tenant cache key for the resolved auth context. Tools with their
+ * own response caches must namespace entries by this value so one user never
+ * sees another user's cached data in HTTP multi-user mode.
+ */
+export function getTenantKey(extra?: ToolExtra): string {
+  const { token, apiHost } = resolveAuth(extra);
+  return hashToken(token + apiHost);
 }
 

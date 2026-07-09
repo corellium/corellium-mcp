@@ -22,7 +22,7 @@ export function registerStartDeviceTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v3.instances.start({ instanceId });
+        await client.instances.start({ instanceId });
         return toolSuccess({ success: true });
       } catch (error) {
         return toolError(error);

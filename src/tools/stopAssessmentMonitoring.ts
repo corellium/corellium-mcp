@@ -28,7 +28,7 @@ export function registerStopAssessmentMonitoringTool(server: McpServer) {
     async ({ instanceId, assessmentId }: { instanceId: string, assessmentId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v1.matrix.assessments.stop({ instanceId, assessmentId });
+        await client.matrix.assessments.stop({ instanceId, assessmentId });
         return toolSuccess({ success: true, assessmentId });
       } catch (error) {
         return toolError(error);

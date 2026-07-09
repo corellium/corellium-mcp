@@ -12,12 +12,49 @@ export interface ToolResult {
   [key: string]: unknown;
 }
 
+// Cap on the text payload returned to the client. Console logs and files can be
+// multiple megabytes; returning them whole risks blowing the client/model
+// context and the transport frame. Oversized text is truncated with a marker.
+export const MAX_TEXT_BYTES = 1_000_000; // ~1 MB
+
 /**
- * Wraps a successful API result as MCP text content.
+ * Truncates text to MAX_TEXT_BYTES (measured in UTF-8 bytes), appending a marker
+ * describing how much was dropped. Returns the input unchanged when within cap.
+ */
+export function capText(text: string): string {
+  const bytes = Buffer.byteLength(text, 'utf8');
+  if (bytes <= MAX_TEXT_BYTES) {
+    return text;
+  }
+  const truncated = Buffer.from(text, 'utf8').subarray(0, MAX_TEXT_BYTES).toString('utf8');
+  return `${truncated}\n…[truncated: ${bytes} bytes exceeded the ${MAX_TEXT_BYTES}-byte limit]`;
+}
+
+/**
+ * Wraps a successful API result as MCP text content, capping oversized payloads.
  */
 export function toolSuccess(data: unknown): ToolResult {
   return {
-    content: [{ type: 'text', text: JSON.stringify(data) }],
+    content: [{ type: 'text', text: capText(JSON.stringify(data)) }],
+  };
+}
+
+/**
+ * Standard error for a local-filesystem tool invoked over the HTTP transport,
+ * where a client-supplied server-side path would be a remote read/write
+ * primitive. These tools are only safe for the single local user in stdio mode.
+ */
+export function httpFilesystemDisabledError(tool: string): ToolResult {
+  return {
+    isError: true,
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify({
+          error: `${tool} accesses the server's local filesystem and is disabled over the HTTP transport. Use stdio mode (local single-user), where the local path is the caller's own machine.`,
+        }),
+      },
+    ],
   };
 }
 

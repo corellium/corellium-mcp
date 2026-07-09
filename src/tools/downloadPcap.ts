@@ -1,15 +1,16 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import fs from 'node:fs';
-import { getClientFromExtra } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError } from '../utils/toolResult';
+import { getClientFromExtra, isHttpRequest } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError, httpFilesystemDisabledError } from '../utils/toolResult';
 
 export function registerDownloadPcapTool(server: McpServer) {
   server.registerTool(
     'download-pcap',
     {
       title: 'Download PCAP',
-      description: 'Download a PCAP network capture file from the device network monitor.',
+      description:
+        'Download a PCAP network capture file from the device network monitor to a local path. Writes to the server filesystem, so it is available only in stdio (local) mode, not over HTTP.',
       inputSchema: {
         instanceId: z.string().describe('The instance ID of the device.'),
         outputPath: z.string().describe('Local file path to save the PCAP file (e.g. /tmp/capture.pcap).'),
@@ -22,9 +23,14 @@ export function registerDownloadPcapTool(server: McpServer) {
       },
     },
     async ({ instanceId, outputPath }: { instanceId: string; outputPath: string }, extra) => {
+      // The output path is a server-side path; over HTTP that is a remote write
+      // primitive. Only expose it to the single local user in stdio mode.
+      if (isHttpRequest(extra)) {
+        return httpFilesystemDisabledError('download-pcap');
+      }
       try {
         const client = getClientFromExtra(extra);
-        const blob = await client.v3.instances.downloadNetworkMonitorPcap({ instanceId });
+        const blob = await client.instances.downloadNetworkMonitorPcap({ instanceId });
         const buffer = Buffer.from(await blob.arrayBuffer());
         fs.writeFileSync(outputPath, buffer);
         return toolSuccess({ success: true, outputPath, size: buffer.byteLength });

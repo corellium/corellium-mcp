@@ -23,7 +23,7 @@ export function registerGetDeviceStatusTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const state = await client.v3.instances.getState({ instanceId });
+        const state = await client.instances.getState({ instanceId });
         return toolSuccess(state);
       } catch (error) {
         return toolError(error);

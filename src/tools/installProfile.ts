@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getClientFromExtra } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError } from '../utils/toolResult';
+import { getClientFromExtra, isHttpRequest } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError, httpFilesystemDisabledError } from '../utils/toolResult';
 import fs from 'node:fs';
 
 export function registerInstallProfileTool(server: McpServer) {
@@ -12,7 +12,7 @@ export function registerInstallProfileTool(server: McpServer) {
       description: 'Installs an MDM/configuration profile (.mobileconfig) on an iOS device.',
       inputSchema: {
         instanceId: z.string().describe('The instance ID of the iOS device.'),
-        profilePath: z.string().describe('Local path to the .mobileconfig profile file to install.'),
+        profilePath: z.string().describe('Local path to the .mobileconfig profile file to install (server filesystem; stdio mode only).'),
       },
       annotations: {
         readOnlyHint: false,
@@ -22,12 +22,17 @@ export function registerInstallProfileTool(server: McpServer) {
       },
     },
     async ({ instanceId, profilePath }: { instanceId: string; profilePath: string }, extra) => {
+      // profilePath is read from the server filesystem; over HTTP that is a
+      // remote read primitive. Only expose it to the local user in stdio mode.
+      if (isHttpRequest(extra)) {
+        return httpFilesystemDisabledError('install-profile');
+      }
       try {
         if (!fs.existsSync(profilePath)) {
           return toolError(new Error(`File not found: ${profilePath}`));
         }
         const client = getClientFromExtra(extra);
-        await client.v3.agent.profiles.install({
+        await client.agent.profiles.install({
           instanceId,
           body: await fs.openAsBlob(profilePath),
         });

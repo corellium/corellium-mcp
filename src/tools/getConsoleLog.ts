@@ -20,7 +20,7 @@ export function registerGetConsoleLogTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const log = await client.v3.instances.getConsoleLog({ instanceId });
+        const log = await client.instances.getConsoleLog({ instanceId });
         return toolSuccess(log);
       } catch (error) {
         return toolError(error);

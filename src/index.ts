@@ -1,3 +1,5 @@
+#!/usr/bin/env node
+import { createRequire } from 'node:module';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import * as tools from './tools';
@@ -9,20 +11,28 @@ declare global {
 }
 global.__basedir = __dirname;
 
-// MCP_TLS_REJECT_UNAUTHORIZED=0 allows a self-signed coordinator certificate.
-// Node's global fetch (used by the SDK and token verifier) only honors the
-// NODE_TLS_REJECT_UNAUTHORIZED env var, so map ours onto it before any request.
-if (process.env.MCP_TLS_REJECT_UNAUTHORIZED === '0') {
-  process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-}
+// Single source of truth for the version: read it from package.json at runtime
+// so the initialize serverInfo never drifts from the published package version.
+const requirePkg = createRequire(__filename);
+const { version: SERVER_VERSION } = requirePkg('../package.json') as { version: string };
+
+// Guidance surfaced in the initialize response so agents orient without a
+// round-trip. MATRIX assessments have a strict tool ordering; point there first.
+const SERVER_INSTRUCTIONS =
+  'Corellium MCP exposes tools to manage virtual devices and run MATRIX security assessments. ' +
+  'List resources with list-projects / list-devices / list-supported-devices. ' +
+  'For MATRIX assessments, call matrix-assessment-help first — the assessment tools have a required ordering.';
 
 function createServer(): McpServer {
   // Tool capabilities (tools.listChanged) are auto-declared by registerTool();
   // no other server features (logging, resources, prompts) are implemented.
-  const server = new McpServer({
-    name: 'corellium-mcp',
-    version: '1.0.0',
-  });
+  const server = new McpServer(
+    {
+      name: 'corellium-mcp',
+      version: SERVER_VERSION,
+    },
+    { instructions: SERVER_INSTRUCTIONS }
+  );
 
   // Workflow helper — register first so agents discover it early
   tools.registerHelperTool(server);

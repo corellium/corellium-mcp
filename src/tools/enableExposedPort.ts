@@ -22,7 +22,7 @@ export function registerEnableExposedPortTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v3.instances.enableExposePort({ instanceId });
+        await client.instances.enableExposePort({ instanceId });
         return toolSuccess({ success: true });
       } catch (error) {
         return toolError(error);

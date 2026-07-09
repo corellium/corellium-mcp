@@ -22,7 +22,7 @@ export function registerDeleteUserTool(server: McpServer) {
     async ({ userId }: { userId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v3.users.delete({ userId });
+        await client.users.delete({ userId });
         return toolSuccess({ success: true });
       } catch (error) {
         return toolError(error);

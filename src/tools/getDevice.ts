@@ -20,7 +20,7 @@ export function registerGetDeviceTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const instance = await client.v3.instances.get({ instanceId });
+        const instance = await client.instances.get({ instanceId });
         return toolSuccess(instance);
       } catch (error) {
         return toolError(error);

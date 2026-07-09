@@ -2,8 +2,8 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import fs from 'node:fs';
 import path from 'node:path';
-import { getClientFromExtra } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError } from '../utils/toolResult';
+import { getClientFromExtra, isHttpRequest } from '../utils/getClientFromExtra';
+import { toolSuccess, toolError, httpFilesystemDisabledError } from '../utils/toolResult';
 
 export function registerUploadFileTool(server: McpServer) {
   server.registerTool(
@@ -30,7 +30,7 @@ export function registerUploadFileTool(server: McpServer) {
         localPath: z
           .string()
           .describe(
-            'The local path of the file to upload. Must be a valid full path to the file on the local machine. E.g. /Users/user/Downloads/app.ipa'
+            'The local path of the file to upload. Must be a valid full path to the file on the local machine. E.g. /path/to/app.ipa'
           ),
       },
       annotations: {
@@ -41,6 +41,11 @@ export function registerUploadFileTool(server: McpServer) {
       },
     },
     async ({ instanceId, devicePath, localPath }: { instanceId: string; devicePath: string; localPath: string }, extra) => {
+      // localPath is read from the server filesystem; over HTTP that is a remote
+      // read primitive. Only expose it to the single local user in stdio mode.
+      if (isHttpRequest(extra)) {
+        return httpFilesystemDisabledError('upload-file');
+      }
       try {
         // Validate that the local file exists and is a file
         if (!fs.existsSync(localPath) || !fs.statSync(localPath).isFile()) {
@@ -48,7 +53,7 @@ export function registerUploadFileTool(server: McpServer) {
         }
 
         const client = getClientFromExtra(extra);
-        await client.v3.agent.files.upload({
+        await client.agent.files.upload({
           instanceId,
           filePath: devicePath,
           body: await fs.openAsBlob(localPath),

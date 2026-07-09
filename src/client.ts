@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Configuration, CorelliumClient } from '@corellium/sdk';
+import { coordinatorFetch } from './utils/tls';
 
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
@@ -12,10 +13,15 @@ class TtlCache<T> {
 
   get(key: string): T | undefined {
     const entry = this.entries.get(key);
-    if (entry && Date.now() - entry.createdAt < CACHE_TTL_MS) {
-      return entry.value;
+    if (!entry) {
+      return undefined;
     }
-    return undefined;
+    if (Date.now() - entry.createdAt >= CACHE_TTL_MS) {
+      // Evict on read so expired entries never linger.
+      this.entries.delete(key);
+      return undefined;
+    }
+    return entry.value;
   }
 
   set(key: string, value: T): void {
@@ -35,7 +41,12 @@ class TtlCache<T> {
 const clientCache = new TtlCache<CorelliumClient>();
 const configCache = new TtlCache<Configuration>();
 
-function hashToken(token: string): string {
+/**
+ * Stable, non-reversible key for a token (+host). Used both to key the client
+ * cache and to scope per-tool response caches to a single tenant so cached data
+ * is never served across users in HTTP multi-user mode.
+ */
+export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex').slice(0, 16);
 }
 
@@ -48,6 +59,9 @@ export function createCorelliumConfig(token: string, apiHost: string): Configura
   return new Configuration({
     basePath: `${apiHost.replace(/\/+$/, '')}/api`,
     accessToken: token,
+    // Route SDK requests through coordinatorFetch so self-signed TLS relaxation
+    // (MCP_TLS_REJECT_UNAUTHORIZED=0) is scoped to Corellium calls, not global.
+    fetchApi: coordinatorFetch,
   });
 }
 

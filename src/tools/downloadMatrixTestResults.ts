@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { DownloadReportFormatEnum } from '@corellium/sdk';
-import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { getClientFromExtra, isHttpRequest } from '../utils/getClientFromExtra';
 import { toolSuccess, toolError } from '../utils/toolResult';
 
 export function registerDownloadMatrixTestResultsTool(server: McpServer) {
@@ -30,16 +30,21 @@ export function registerDownloadMatrixTestResultsTool(server: McpServer) {
     async ({ instanceId, assessmentId }: { instanceId: string, assessmentId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const report = await client.v1.matrix.assessments.downloadReport({
+        const report = await client.matrix.assessments.downloadReport({
           instanceId,
           assessmentId,
           format: DownloadReportFormatEnum.Json,
         });
-        const resultsDir = `${global.__basedir}/../matrix_results`;
-        if (!fs.existsSync(resultsDir)) {
-          fs.mkdirSync(resultsDir, { recursive: true });
+        // The report is always returned in the tool result. Also cache it to the
+        // server's local results dir in stdio (local) mode; skip the disk write
+        // over HTTP, where the server filesystem is not the caller's machine.
+        if (!isHttpRequest(extra)) {
+          const resultsDir = `${global.__basedir}/../matrix_results`;
+          if (!fs.existsSync(resultsDir)) {
+            fs.mkdirSync(resultsDir, { recursive: true });
+          }
+          fs.writeFileSync(`${resultsDir}/${assessmentId}.json`, report);
         }
-        fs.writeFileSync(`${resultsDir}/${assessmentId}.json`, report);
         return toolSuccess(report);
       } catch (error) {
         return toolError(error);

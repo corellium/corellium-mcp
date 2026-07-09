@@ -24,7 +24,7 @@ export function registerGetAppInstallStatusTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const result = await client.v3.agent.apps.getReady({ instanceId });
+        const result = await client.agent.apps.getReady({ instanceId });
         return toolSuccess(result);
       } catch (error) {
         return toolError(error);

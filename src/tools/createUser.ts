@@ -25,7 +25,7 @@ export function registerCreateUserTool(server: McpServer) {
     async ({ email, name, password, administrator }: { email: string; name: string; password: string; administrator?: boolean }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const user = await client.v3.users.create({
+        const user = await client.users.create({
           createUserBody: { name, label: name, email, password, administrator },
         });
         return toolSuccess(user);

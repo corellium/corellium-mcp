@@ -23,7 +23,7 @@ export function registerGetImageMetadataTool(server: McpServer) {
     async ({ imageId }: { imageId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const image = await client.v3.images.get({ imageId });
+        const image = await client.images.get({ imageId });
         return toolSuccess(image);
       } catch (error) {
         return toolError(error);

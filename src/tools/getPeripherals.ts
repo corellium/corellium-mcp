@@ -20,7 +20,7 @@ export function registerGetPeripheralsTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const result = await client.v3.instances.getPeripherals({ instanceId });
+        const result = await client.instances.getPeripherals({ instanceId });
         return toolSuccess(result);
       } catch (error) {
         return toolError(error);

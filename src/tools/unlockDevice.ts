@@ -22,7 +22,7 @@ export function registerUnlockDeviceTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v3.agent.system.unlock({ instanceId });
+        await client.agent.system.unlock({ instanceId });
         return toolSuccess({ success: true });
       } catch (error) {
         return toolError(error);

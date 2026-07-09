@@ -20,7 +20,7 @@ export function registerGetKernelPanicsTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const panics = await client.v3.instances.getPanics({ instanceId });
+        const panics = await client.instances.getPanics({ instanceId });
         return toolSuccess(panics);
       } catch (error) {
         return toolError(error);

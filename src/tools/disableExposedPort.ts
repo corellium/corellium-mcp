@@ -22,7 +22,7 @@ export function registerDisableExposedPortTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v3.instances.disableExposePort({ instanceId });
+        await client.instances.disableExposePort({ instanceId });
         return toolSuccess({ success: true });
       } catch (error) {
         return toolError(error);

@@ -22,7 +22,7 @@ export function registerDisableHyperTraceTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v3.hyperTrace.stop({ instanceId });
+        await client.hyperTrace.stop({ instanceId });
         return toolSuccess({ success: true, instanceId });
       } catch (error) {
         return toolError(error);

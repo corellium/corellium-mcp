@@ -22,7 +22,7 @@ export function registerDisableNetworkMonitorTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v3.instances.stopNetworkMonitor({ instanceId });
+        await client.instances.stopNetworkMonitor({ instanceId });
         return toolSuccess({ success: true, instanceId });
       } catch (error) {
         return toolError(error);

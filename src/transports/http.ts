@@ -16,6 +16,12 @@ interface HttpServerOptions {
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const RATE_LIMIT_MAX_REQUESTS = 300;
 
+// Idle sessions are reaped after this long with no request. Bounds the in-memory
+// transports map so a client that initializes and disappears cannot accumulate
+// sessions indefinitely (repeated initialize would otherwise grow it forever).
+const SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+const SESSION_SWEEP_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+
 /**
  * Starts the MCP server with StreamableHTTP transport.
  * Each authenticated session gets its own transport and McpServer instance.
@@ -28,8 +34,34 @@ export async function startHttpServer(
   const app = express();
   app.use(express.json());
 
-  // Map of sessionId → transport (for reconnects)
-  const transports = new Map<string, StreamableHTTPServerTransport>();
+  // Turn body-parser JSON syntax errors into a JSON-RPC parse error rather than
+  // Express's default HTML error page, so clients get a well-formed response.
+  app.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (err instanceof SyntaxError && 'body' in err) {
+      res.status(400).json({ jsonrpc: '2.0', error: { code: -32700, message: 'Parse error' }, id: null });
+      return;
+    }
+    next(err);
+  });
+
+  // Map of sessionId → { transport, lastSeen } (for reconnects + idle reaping).
+  const transports = new Map<string, { transport: StreamableHTTPServerTransport; lastSeen: number }>();
+  const touch = (sessionId: string) => {
+    const entry = transports.get(sessionId);
+    if (entry) entry.lastSeen = Date.now();
+  };
+
+  // Periodically close and drop sessions idle past the timeout.
+  const sweep = setInterval(() => {
+    const cutoff = Date.now() - SESSION_IDLE_TIMEOUT_MS;
+    for (const [sessionId, entry] of transports) {
+      if (entry.lastSeen < cutoff) {
+        transports.delete(sessionId);
+        void entry.transport.close();
+      }
+    }
+  }, SESSION_SWEEP_INTERVAL_MS);
+  sweep.unref?.();
 
   // Origin validation (DNS-rebinding protection): a browser-initiated request
   // carries an Origin header — reject it unless explicitly allowlisted.
@@ -83,7 +115,8 @@ export async function startHttpServer(
     try {
       if (sessionId && transports.has(sessionId)) {
         // Existing session
-        await transports.get(sessionId)!.handleRequest(req, res, req.body);
+        touch(sessionId);
+        await transports.get(sessionId)!.transport.handleRequest(req, res, req.body);
         return;
       }
 
@@ -92,7 +125,7 @@ export async function startHttpServer(
         const transport = new StreamableHTTPServerTransport({
           sessionIdGenerator: () => randomUUID(),
           onsessioninitialized: (sid) => {
-            transports.set(sid, transport);
+            transports.set(sid, { transport, lastSeen: Date.now() });
           },
           allowedOrigins,
           enableDnsRebindingProtection: !!allowedOrigins?.length,
@@ -141,14 +174,15 @@ export async function startHttpServer(
       res.status(404).json({ error: 'Session not found' });
       return;
     }
-    await transports.get(sessionId)!.handleRequest(req, res);
+    touch(sessionId);
+    await transports.get(sessionId)!.transport.handleRequest(req, res);
   });
 
   // MCP DELETE — terminate session
   app.delete('/mcp', authMiddleware, async (req: express.Request, res: express.Response) => {
     const sessionId = req.headers['mcp-session-id'] as string | undefined;
     if (sessionId && transports.has(sessionId)) {
-      await transports.get(sessionId)!.handleRequest(req, res);
+      await transports.get(sessionId)!.transport.handleRequest(req, res);
     } else {
       res.status(404).json({ error: 'Session not found' });
     }

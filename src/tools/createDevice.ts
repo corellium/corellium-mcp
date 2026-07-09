@@ -51,7 +51,7 @@ export function registerCreateDeviceTool(server: McpServer) {
     }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const instance = await client.v3.instances.create({
+        const instance = await client.instances.create({
           instanceCreateOptions: {
             project,
             name,

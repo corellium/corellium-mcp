@@ -23,7 +23,7 @@ export function registerListAppsTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const apps = await client.v3.agent.apps.list({ instanceId });
+        const apps = await client.agent.apps.list({ instanceId });
         return toolSuccess(apps);
       } catch (error) {
         return toolError(error);

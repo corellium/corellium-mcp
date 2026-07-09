@@ -39,7 +39,7 @@ export function registerCreateAssessmentTool(server: McpServer) {
     async ({ instanceId, bundleId, wordlistId }: { instanceId: string, bundleId: string, wordlistId?: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const assessment = await client.v1.matrix.assessments.create({
+        const assessment = await client.matrix.assessments.create({
           instanceId,
           createAssessmentInput: { instanceId, bundleId, wordlistId },
         });

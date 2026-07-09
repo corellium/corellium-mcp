@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FetchError, RequiredError, ResponseError } from '@corellium/sdk';
-import { toolError, toolSuccess } from './toolResult';
+import { capText, httpFilesystemDisabledError, MAX_TEXT_BYTES, toolError, toolSuccess } from './toolResult';
 
 vi.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -11,6 +11,35 @@ describe('toolSuccess', () => {
     expect(result.content).toEqual([
       { type: 'text', text: '{"id":"abc","state":"on"}' },
     ]);
+  });
+
+  it('caps oversized payloads', () => {
+    const big = { blob: 'x'.repeat(MAX_TEXT_BYTES + 1000) };
+    const result = toolSuccess(big);
+    expect(result.content[0].text).toContain('[truncated:');
+    expect(Buffer.byteLength(result.content[0].text, 'utf8')).toBeLessThan(MAX_TEXT_BYTES + 200);
+  });
+});
+
+describe('capText', () => {
+  it('returns text unchanged when within the cap', () => {
+    expect(capText('short')).toBe('short');
+  });
+
+  it('truncates and annotates text over the cap', () => {
+    const out = capText('a'.repeat(MAX_TEXT_BYTES + 500));
+    expect(out).toContain('[truncated:');
+    expect(out.startsWith('a'.repeat(1000))).toBe(true);
+  });
+});
+
+describe('httpFilesystemDisabledError', () => {
+  it('returns an isError result naming the tool and pointing at stdio mode', () => {
+    const result = httpFilesystemDisabledError('download-pcap');
+    expect(result.isError).toBe(true);
+    const payload = JSON.parse(result.content[0].text);
+    expect(payload.error).toContain('download-pcap');
+    expect(payload.error).toContain('stdio');
   });
 });
 

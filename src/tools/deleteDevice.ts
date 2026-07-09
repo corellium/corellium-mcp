@@ -22,7 +22,7 @@ export function registerDeleteDeviceTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v3.instances.delete({ instanceId });
+        await client.instances.delete({ instanceId });
         return toolSuccess({ success: true, instanceId });
       } catch (error) {
         return toolError(error);

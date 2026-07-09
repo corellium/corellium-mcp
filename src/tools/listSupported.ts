@@ -1,15 +1,24 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { getClientFromExtra, getTenantKey } from '../utils/getClientFromExtra';
 import { toolSuccess, toolError } from '../utils/toolResult';
 
 import type { Model, ModelFirmware } from '@corellium/sdk';
 
-// Response caches, keyed by the request argument (device type / device name)
-// so different arguments never serve each other's entries.
+// Response caches. Entries are keyed by tenant (token+host hash) AND the request
+// argument, so different arguments never serve each other's data and one user's
+// cache is never served to another in HTTP multi-user mode.
 const CACHE_DURATION_MS = 5 * 60 * 1000; // 5 minutes
 const deviceCache = new Map<string, { data: ReturnType<typeof filterSupportedDevices>; at: number }>();
 const firmwareCache = new Map<string, { data: ReturnType<typeof mapFirmwaresForDevice>; at: number }>();
+
+// Drop entries older than the TTL so the maps don't grow without bound.
+function pruneExpired(cache: Map<string, { at: number }>, now: number): void {
+  if (cache.size <= 100) return;
+  for (const [key, entry] of cache) {
+    if (now - entry.at >= CACHE_DURATION_MS) cache.delete(key);
+  }
+}
 
 type supportedDevicesSchema = z.infer<typeof supportedDevicesSchema>;
 
@@ -34,9 +43,8 @@ export function registerListSupportedDevicesTool(server: McpServer) {
     {
       title: 'List Supported Devices',
       description: `
-        List all supported devices (without firmware details). Supported categories are: ios, android, or all.
-        If no type is provided, all supported devices will be returned.
-        If the type is provided, only devices of that type will be returned.
+        List the supported devices for a category (without firmware details).
+        The type argument is required and must be "ios" or "android"; only devices of that type are returned.
         The output will be a list of devices with the following properties:
         - name: The name of the device
         - description: The description of the device
@@ -60,14 +68,16 @@ export function registerListSupportedDevicesTool(server: McpServer) {
     async ({ type }: { type: string }, extra) => {
       try {
         const now = Date.now();
-        const cached = deviceCache.get(type);
+        const cacheKey = `${getTenantKey(extra)}:${type}`;
+        const cached = deviceCache.get(cacheKey);
         if (cached && now - cached.at < CACHE_DURATION_MS) {
           return toolSuccess(cached.data);
         }
         const client = getClientFromExtra(extra);
-        const models = await client.v3.models.list();
+        const models = await client.models.list();
         const devices = filterSupportedDevices(type, models);
-        deviceCache.set(type, { data: devices, at: now });
+        deviceCache.set(cacheKey, { data: devices, at: now });
+        pruneExpired(deviceCache, now);
         return toolSuccess(devices);
       } catch (error) {
         return toolError(error);
@@ -119,25 +129,39 @@ export function registerListSupportedFirmwaresTool(server: McpServer) {
     async ({ device }: { device: string }, extra) => {
       try {
         const now = Date.now();
-        const cached = firmwareCache.get(device);
+        const cacheKey = `${getTenantKey(extra)}:${device}`;
+        const cached = firmwareCache.get(cacheKey);
         if (cached && now - cached.at < CACHE_DURATION_MS) {
           return toolSuccess(cached.data);
         }
         const client = getClientFromExtra(extra);
-        const models = await client.v3.models.list();
-        const matched = models.find((m) => m.flavor === device || m.model === device);
+        const models = await client.models.list();
+        const matched = findModel(models, device);
         let firmwaresForDevice: ReturnType<typeof mapFirmwaresForDevice> = [];
         if (matched) {
-          const firmwares = await client.v3.models.getSoftware({ model: matched.flavor });
+          // The software endpoint is keyed by the model's `model` field (e.g.
+          // "iPhone18,3", or "ranchu" for Android), never the caller's raw
+          // argument or the flavor — an iOS flavor like "iphone17" 404s here.
+          const firmwares = await client.models.getSoftware({ model: matched.model });
           firmwaresForDevice = mapFirmwaresForDevice(matched, firmwares);
         }
-        firmwareCache.set(device, { data: firmwaresForDevice, at: now });
+        firmwareCache.set(cacheKey, { data: firmwaresForDevice, at: now });
+        pruneExpired(firmwareCache, now);
         return toolSuccess(firmwaresForDevice);
       } catch (error) {
         return toolError(error);
       }
     }
   );
+}
+
+// Resolve a device argument (flavor or model) to a single model. A flavor is
+// unique, so an exact flavor match is preferred; a model may be shared across
+// flavors (e.g. every Android flavor reports model "ranchu"), so it is only a
+// fallback when no flavor matches. The caller then queries the software
+// endpoint by the matched model's `model` field.
+function findModel(models: Model[], device: string): Model | undefined {
+  return models.find((m) => m.flavor === device) ?? models.find((m) => m.model === device);
 }
 
 // Returns device info without firmware details
@@ -162,23 +186,14 @@ function filterSupportedDevices(type = 'ios', models: Model[]) {
 
 // Returns firmware info for a given device
 function mapFirmwaresForDevice(device: Model, firmwares: ModelFirmware[]) {
-  return firmwares
-    .filter((fw) => {
-      // Temporary so we don't have to worry about downloading extra firmwares on this domain
-      if (device.type === 'ios') {
-        return ['22F76', '22F75', '22E252', '22E240', '22E239'].includes(fw.buildId ?? '');
-      } else {
-        return true;
-      }
-    })
-    .map((firmware) => ({
-      type: device.type,
-      os: firmware.version,
-      osbuild: firmware.buildId,
-      origFwPackageUrl: firmware.origUrl,
-      filename: firmware.filename,
-      url: firmware.url,
-      releasedate: firmware.releaseDate,
-      rooted: null,
-    }));
+  return firmwares.map((firmware) => ({
+    type: device.type,
+    os: firmware.version,
+    osbuild: firmware.buildId,
+    origFwPackageUrl: firmware.origUrl,
+    filename: firmware.filename,
+    url: firmware.url,
+    releasedate: firmware.releaseDate,
+    rooted: null,
+  }));
 }

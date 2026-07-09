@@ -20,7 +20,7 @@ export function registerListProfilesTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const profiles = await client.v3.agent.profiles.list({ instanceId });
+        const profiles = await client.agent.profiles.list({ instanceId });
         return toolSuccess(profiles);
       } catch (error) {
         return toolError(error);

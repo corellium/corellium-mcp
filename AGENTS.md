@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Corellium MCP is a Model Context Protocol (MCP) server that exposes 70+ tools for AI agents to manage Corellium mobile device emulation and run MATRIX security assessments. It supports two transports: stdio (local, single user) and StreamableHTTP (hosted, per-request Bearer auth), both via the `@modelcontextprotocol/sdk`.
+Corellium MCP is a Model Context Protocol (MCP) server that exposes 72 tools for AI agents to manage Corellium mobile device emulation and run MATRIX security assessments. It supports two transports: stdio (local, single user) and StreamableHTTP (hosted, per-request Bearer auth), both via the `@modelcontextprotocol/sdk`.
 
 ## Commands
 
@@ -15,9 +15,9 @@ npm run build        # Compile TypeScript to dist/ (tests excluded via tsconfig.
 npm start            # Run compiled dist/index.js
 npm run typecheck    # Type-check without emitting
 npm run test         # Unit tests (vitest)
-npm run lint         # Lint with Biome
-npm run lint:fix     # Auto-fix lint issues
-npm run format       # Format with Biome
+npm run lint         # Lint src/ with Biome (config in biome.json)
+npm run lint:fix     # Auto-fix lint issues in src/
+npm run format       # Format src/ with Biome
 ```
 
 Requires Node.js >= 22.
@@ -39,9 +39,9 @@ Requires Node.js >= 22.
 All tools call the Corellium API through `@corellium/sdk`, the official TypeScript client generated from the Corellium OpenAPI specification:
 
 - `getClientFromExtra(extra)` (`src/utils/getClientFromExtra.ts`) resolves the auth context (per-request token in HTTP mode, env vars in stdio mode) and returns a cached `CorelliumClient` (`src/client.ts`, 5-minute TTL per token hash).
-- Calls use the version-pinned surface with a single request object: `client.v3.instances.get({ instanceId })`.
+- Calls use the top-level SDK facade with a single request object: `client.instances.get({ instanceId })`. The facade is version-pinned by the SDK build; do not reach into `client.v3.*`/`client.v1.*` directly.
 - `getConfigFromExtra(extra)` exists for tools that need a tag `*Api` class directly (Raw response variants, e.g. non-JSON bodies like the VPN config).
-- MATRIX assessment tools use the version-pinned `client.v1.matrix.assessments.*` surface (the MATRIX service is a v1 proxy). Do not add raw HTTP calls; every tool goes through the SDK.
+- MATRIX assessment tools use `client.matrix.assessments.*`. Do not add raw HTTP calls; every tool goes through the SDK.
 
 ### Tool Registration Pattern
 
@@ -63,7 +63,7 @@ list-devices → get-device-status → unlock-device → get-app-install-status 
 
 ### Caching
 
-`src/tools/listSupported.ts` caches device and firmware listings with a 5-minute TTL to avoid repeated expensive API calls. The iOS firmware list is further filtered to a hardcoded set of build IDs.
+`src/tools/listSupported.ts` caches device and firmware listings with a 5-minute TTL to avoid repeated expensive API calls. Cache entries are keyed by tenant (token+host hash) and request argument so cached data is never served across users or arguments.
 
 ### Key Models
 
@@ -73,7 +73,8 @@ list-devices → get-device-status → unlock-device → get-app-install-status 
 
 - Linting and formatting use **Biome** (not ESLint/Prettier)
 - Tool names use kebab-case (e.g. `create-device`, `list-supported-firmwares`)
-- Tool descriptions include `# Agent Notes` sections with cross-references to related tools
+- Tool descriptions are plain prose; cross-reference related tools by name where it helps an agent sequence calls
+- Local-filesystem tools gate on `isHttpRequest(extra)`: `download-pcap`, `upload-file`, `create-image`, and `install-profile` return `httpFilesystemDisabledError(...)` over HTTP; `download-matrix-test-results` and `create-screenshot` return their data inline but skip the local write over HTTP
 - Error responses return `toolError(error)` — MCP content with `isError: true`; HTTP failures carry `status` and the response body in `details`
 - `console.error` is used for logging (stdout is reserved for MCP protocol messages)
 - Unit tests live next to sources as `*.test.ts` (vitest); the tool-handler suite in `src/tools/tools.test.ts` is table-driven — add a case when adding a tool

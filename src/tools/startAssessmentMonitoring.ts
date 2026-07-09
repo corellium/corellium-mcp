@@ -27,7 +27,7 @@ export function registerStartAssessmentMonitoringTool(server: McpServer) {
     async ({ instanceId, assessmentId }: { instanceId: string, assessmentId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v1.matrix.assessments.start({ instanceId, assessmentId });
+        await client.matrix.assessments.start({ instanceId, assessmentId });
         return toolSuccess({ success: true, assessmentId });
       } catch (error) {
         return toolError(error);

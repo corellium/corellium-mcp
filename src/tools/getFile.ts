@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
-import { toolError, ToolResult } from '../utils/toolResult';
+import { toolError, capText, ToolResult } from '../utils/toolResult';
 
 export function registerGetFileTool(server: McpServer) {
   server.registerTool(
@@ -21,8 +21,8 @@ export function registerGetFileTool(server: McpServer) {
     async ({ instanceId, devicePath }: { instanceId: string; devicePath: string }, extra): Promise<ToolResult> => {
       try {
         const client = getClientFromExtra(extra);
-        const blob = await client.v3.agent.files.get({ instanceId, filePath: devicePath });
-        return { content: [{ type: 'text', text: await blob.text() }] };
+        const blob = await client.agent.files.get({ instanceId, filePath: devicePath });
+        return { content: [{ type: 'text', text: capText(await blob.text()) }] };
       } catch (error) {
         return toolError(error);
       }

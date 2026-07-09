@@ -17,7 +17,7 @@ export function registerListUsersTool(server: McpServer) {
     async (_args, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const teams = await client.v3.teams.list();
+        const teams = await client.teams.list();
         // Every user in the domain is a member of the implicit "all-users" team.
         const allUsers = teams.results.find((team) => team.id === 'all-users')?.users ?? [];
         return toolSuccess(allUsers);

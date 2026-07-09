@@ -5,8 +5,8 @@ import {
   ImageCreationRequestTypeEnum,
   ImageCreationRequestEncodingEnum,
 } from "@corellium/sdk";
-import { getClientFromExtra } from "../utils/getClientFromExtra";
-import { toolSuccess, toolError } from "../utils/toolResult";
+import { getClientFromExtra, isHttpRequest } from "../utils/getClientFromExtra";
+import { toolSuccess, toolError, httpFilesystemDisabledError } from "../utils/toolResult";
 
 export function registerCreateImageTool(server: McpServer) {
   server.registerTool(
@@ -29,7 +29,7 @@ export function registerCreateImageTool(server: McpServer) {
         type: z.string().describe("Image type (required). Allowed image types are `mast-wordlist`, `fwbinary`, `kernel`, `devicetree`, `ramdisk`, `loaderfile`, `sepfw`, `seprom`, `bootrom`, `llb`, `iboot`, `ibootdata`, `fwpackage`, `partition`, and `backup`."),
         encoding: z.string().describe("How the file is stored (allowed: plain)"),
         name: z.string().describe("Image name"),
-        file: z.string().describe("Local path to the file to upload (optional). Must use the full path to the file on the local machine."),
+        file: z.string().describe("Local path to the file to upload. Must be the full path to the file on the local machine."),
         encapsulated: z.boolean().optional().default(false).describe("Set to false if the uploaded file is not encapsulated inside an outer zipfile"),
         project: z.string().optional().describe("Project ID"),
         instance: z.string().describe("Instance ID"),
@@ -42,9 +42,14 @@ export function registerCreateImageTool(server: McpServer) {
       },
     },
     async ({ type, encoding, name, file, encapsulated, project, instance }: { type: string, encoding: string, name: string, file: string, encapsulated?: boolean, project?: string, instance?: string }, extra) => {
+      // `file` is read from the server filesystem; over HTTP that is a remote
+      // read primitive. Only expose it to the single local user in stdio mode.
+      if (isHttpRequest(extra)) {
+        return httpFilesystemDisabledError('create-image');
+      }
       try {
         const client = getClientFromExtra(extra);
-        const created = await client.v3.images.create({
+        const created = await client.images.create({
           imageCreationRequest: {
             type: type as ImageCreationRequestTypeEnum,
             encoding: encoding as ImageCreationRequestEncodingEnum,
@@ -54,7 +59,7 @@ export function registerCreateImageTool(server: McpServer) {
             instance,
           },
         });
-        const image = await client.v3.images.uploadData({
+        const image = await client.images.uploadData({
           imageId: created.id,
           file: await openAsBlob(file),
         });

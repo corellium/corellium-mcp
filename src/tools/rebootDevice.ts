@@ -22,7 +22,7 @@ export function registerRebootDeviceTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v3.instances.reboot({ instanceId });
+        await client.instances.reboot({ instanceId });
         return toolSuccess({ success: true });
       } catch (error) {
         return toolError(error);

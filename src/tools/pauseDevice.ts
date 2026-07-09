@@ -22,7 +22,7 @@ export function registerPauseDeviceTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v3.instances.pause({ instanceId });
+        await client.instances.pause({ instanceId });
         return toolSuccess({ success: true });
       } catch (error) {
         return toolError(error);

@@ -22,7 +22,7 @@ export function registerStopDeviceTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v3.instances.stop({ instanceId });
+        await client.instances.stop({ instanceId });
         return toolSuccess({ success: true });
       } catch (error) {
         return toolError(error);

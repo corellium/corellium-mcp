@@ -5,7 +5,7 @@ import { join } from "path";
 import { tmpdir } from "os";
 import { randomUUID } from "crypto";
 import { V3GetInstanceScreenshotFormatEnum } from "@corellium/sdk";
-import { getClientFromExtra } from "../utils/getClientFromExtra";
+import { getClientFromExtra, isHttpRequest } from "../utils/getClientFromExtra";
 import { toolError } from "../utils/toolResult";
 
 export function registerCreateScreenshotTool(server: McpServer) {
@@ -56,7 +56,7 @@ export function registerCreateScreenshotTool(server: McpServer) {
     }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const blob = await client.v3.instances.getScreenshot({
+        const blob = await client.instances.getScreenshot({
           instanceId,
           format:
             format === "jpg"
@@ -65,22 +65,23 @@ export function registerCreateScreenshotTool(server: McpServer) {
           scale,
         });
         const buffer = Buffer.from(await blob.arrayBuffer());
-
-        // Generate a unique temporary file path
-        const tempFileName = `screenshot_${instanceId}_${randomUUID()}.${format}`;
-        const tempFilePath = join(tmpdir(), tempFileName);
-
-        // Write the image data to the temporary file
-        await fs.writeFile(tempFilePath, buffer);
-
         const base64Image = buffer.toString("base64");
         const mimeType = format === "jpg" ? "image/jpeg" : "image/png";
-        return {
-          content: [
-            { type: "image" as const, data: base64Image, mimeType },
-            { type: "text" as const, text: `Screenshot saved to temporary file: ${tempFilePath}` }
-          ],
-        };
+
+        // The image is always returned inline as base64. In stdio (local) mode
+        // also write it to a temp file and report the path; skip the write over
+        // HTTP, where a server-side path is meaningless to a remote caller.
+        const content: Array<
+          | { type: "image"; data: string; mimeType: string }
+          | { type: "text"; text: string }
+        > = [{ type: "image", data: base64Image, mimeType }];
+        if (!isHttpRequest(extra)) {
+          const tempFileName = `screenshot_${instanceId}_${randomUUID()}.${format}`;
+          const tempFilePath = join(tmpdir(), tempFileName);
+          await fs.writeFile(tempFilePath, buffer);
+          content.push({ type: "text", text: `Screenshot saved to temporary file: ${tempFilePath}` });
+        }
+        return { content };
       } catch (error) {
         return toolError(error);
       }

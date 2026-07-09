@@ -22,7 +22,7 @@ export function registerEnableNetworkMonitorTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.v3.instances.startNetworkMonitor({ instanceId });
+        await client.instances.startNetworkMonitor({ instanceId });
         return toolSuccess({ success: true, instanceId });
       } catch (error) {
         return toolError(error);

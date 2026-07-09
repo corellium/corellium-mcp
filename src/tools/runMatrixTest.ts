@@ -28,7 +28,7 @@ export function registerRunMatrixTestTool(server: McpServer) {
     async ({ instanceId, assessmentId }: { instanceId: string, assessmentId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const result = await client.v1.matrix.assessments.runTests({ instanceId, assessmentId });
+        const result = await client.matrix.assessments.runTests({ instanceId, assessmentId });
         return toolSuccess(result);
       } catch (error) {
         return toolError(error);
