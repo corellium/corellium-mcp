@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { DownloadReportFormatEnum } from '@corellium/sdk';
+import { V3DownloadReportFormatEnum } from '@corellium/sdk';
 import { getClientFromExtra, isHttpRequest } from '../utils/getClientFromExtra';
 import { toolSuccess, toolError } from '../utils/toolResult';
 
@@ -33,7 +33,7 @@ export function registerDownloadMatrixTestResultsTool(server: McpServer) {
         const report = await client.matrix.assessments.downloadReport({
           instanceId,
           assessmentId,
-          format: DownloadReportFormatEnum.Json,
+          format: V3DownloadReportFormatEnum.Json,
         });
         // The report is always returned in the tool result. Also cache it to the
         // server's local results dir in stdio (local) mode; skip the disk write
