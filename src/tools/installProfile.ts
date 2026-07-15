@@ -1,8 +1,8 @@
-import { z } from 'zod';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getClientFromExtra, isHttpRequest } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError, httpFilesystemDisabledError } from '../utils/toolResult';
 import fs from 'node:fs';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+import { getClientFromExtra, isHttpRequest } from '../utils/getClientFromExtra';
+import { httpFilesystemDisabledError, toolError, toolSuccess } from '../utils/toolResult';
 
 export function registerInstallProfileTool(server: McpServer) {
   server.registerTool(
@@ -12,7 +12,9 @@ export function registerInstallProfileTool(server: McpServer) {
       description: 'Installs an MDM/configuration profile (.mobileconfig) on an iOS device.',
       inputSchema: {
         instanceId: z.string().describe('The instance ID of the iOS device.'),
-        profilePath: z.string().describe('Local path to the .mobileconfig profile file to install (server filesystem; stdio mode only).'),
+        profilePath: z
+          .string()
+          .describe('Local path to the .mobileconfig profile file to install (server filesystem; stdio mode only).'),
       },
       annotations: {
         readOnlyHint: false,
@@ -40,6 +42,6 @@ export function registerInstallProfileTool(server: McpServer) {
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }

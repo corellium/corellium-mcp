@@ -36,8 +36,8 @@ export async function verifyAccessToken(token: string): Promise<AuthInfo> {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(10000),
     });
-  } catch (error: any) {
-    const message = error?.cause?.message || error?.message || String(error);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
     console.error(`Token validation failed (coordinator: ${url}):`, message);
     throw new Error(`Token validation failed: ${message}`);
   }

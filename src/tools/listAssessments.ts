@@ -1,8 +1,8 @@
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError } from '../utils/toolResult';
-import { paginationSchema, PaginationArgs } from './pagination';
+import { toolError, toolSuccess } from '../utils/toolResult';
+import { type PaginationArgs, paginationSchema } from './pagination';
 
 export function registerListAssessmentsTool(server: McpServer) {
   server.registerTool(
@@ -14,7 +14,9 @@ export function registerListAssessmentsTool(server: McpServer) {
       The device ID is the ID of the device to list assessments for. You can find the device ID by calling the 'list-devices' tool.
       `,
       inputSchema: {
-        instanceId: z.string().describe('The instance ID of the device to list assessments for. Must be a valid instance ID.'),
+        instanceId: z
+          .string()
+          .describe('The instance ID of the device to list assessments for. Must be a valid instance ID.'),
         ...paginationSchema,
       },
       annotations: {
@@ -37,6 +39,6 @@ export function registerListAssessmentsTool(server: McpServer) {
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }

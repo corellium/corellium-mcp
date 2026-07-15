@@ -1,6 +1,6 @@
-import { z } from 'zod';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { ProjectsApi, V3GetProjectVpnConfigFormatEnum } from '@corellium/sdk';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
 import { getConfigFromExtra } from '../utils/getClientFromExtra';
 import { toolError } from '../utils/toolResult';
 
@@ -30,6 +30,6 @@ export function registerGetVpnConfigTool(server: McpServer) {
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }

@@ -1,7 +1,7 @@
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError } from '../utils/toolResult';
+import { toolError, toolSuccess } from '../utils/toolResult';
 
 export function registerCreateUserTool(server: McpServer) {
   server.registerTool(
@@ -22,7 +22,15 @@ export function registerCreateUserTool(server: McpServer) {
         openWorldHint: false,
       },
     },
-    async ({ email, name, password, administrator }: { email: string; name: string; password: string; administrator?: boolean }, extra) => {
+    async (
+      {
+        email,
+        name,
+        password,
+        administrator,
+      }: { email: string; name: string; password: string; administrator?: boolean },
+      extra,
+    ) => {
       try {
         const client = getClientFromExtra(extra);
         const user = await client.users.create({
@@ -32,6 +40,6 @@ export function registerCreateUserTool(server: McpServer) {
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }

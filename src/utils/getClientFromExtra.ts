@@ -1,6 +1,6 @@
 import type { Configuration, CorelliumClient } from '@corellium/sdk';
 import { getCorelliumClient, getCorelliumConfig, hashToken } from '../client';
-import { CORELLIUM_API_KEY, CORELLIUM_API_HOST } from '../config';
+import { CORELLIUM_API_HOST, CORELLIUM_API_KEY } from '../config';
 
 /**
  * Auth info shape from the MCP SDK's RequestHandlerExtra.
@@ -49,7 +49,7 @@ function resolveAuth(extra?: ToolExtra): { token: string; apiHost: string } {
 
   throw new Error(
     'No authentication context available. In HTTP mode, provide a Bearer token. ' +
-    'In stdio mode, set CORELLIUM_API_KEY and CORELLIUM_API_HOST environment variables.'
+      'In stdio mode, set CORELLIUM_API_KEY and CORELLIUM_API_HOST environment variables.',
   );
 }
 
@@ -79,4 +79,3 @@ export function getTenantKey(extra?: ToolExtra): string {
   const { token, apiHost } = resolveAuth(extra);
   return hashToken(token + apiHost);
 }
-

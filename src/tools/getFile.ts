@@ -1,7 +1,7 @@
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
-import { toolError, capText, ToolResult } from '../utils/toolResult';
+import { capText, type ToolResult, toolError } from '../utils/toolResult';
 
 export function registerGetFileTool(server: McpServer) {
   server.registerTool(
@@ -26,6 +26,6 @@ export function registerGetFileTool(server: McpServer) {
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }

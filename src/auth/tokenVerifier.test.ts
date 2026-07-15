@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InvalidTokenError } from '@modelcontextprotocol/sdk/server/auth/errors.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The verifier calls coordinatorFetch; stub it so no real network happens.
 const fetchMock = vi.fn();

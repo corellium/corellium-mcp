@@ -1,7 +1,7 @@
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getClientFromExtra } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError } from '../utils/toolResult';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolError, toolSuccess } from '../utils/toolResult';
 
 export function registerUnlockDeviceTool(server: McpServer) {
   server.registerTool(
@@ -27,6 +27,6 @@ export function registerUnlockDeviceTool(server: McpServer) {
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }

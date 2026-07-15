@@ -1,7 +1,7 @@
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError } from '../utils/toolResult';
+import { toolError, toolSuccess } from '../utils/toolResult';
 
 export function registerStartAssessmentMonitoringTool(server: McpServer) {
   server.registerTool(
@@ -24,7 +24,7 @@ export function registerStartAssessmentMonitoringTool(server: McpServer) {
         openWorldHint: false,
       },
     },
-    async ({ instanceId, assessmentId }: { instanceId: string, assessmentId: string }, extra) => {
+    async ({ instanceId, assessmentId }: { instanceId: string; assessmentId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
         await client.matrix.assessments.start({ instanceId, assessmentId });
@@ -32,6 +32,6 @@ export function registerStartAssessmentMonitoringTool(server: McpServer) {
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }

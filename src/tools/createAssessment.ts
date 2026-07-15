@@ -1,7 +1,7 @@
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError } from '../utils/toolResult';
+import { toolError, toolSuccess } from '../utils/toolResult';
 
 export function registerCreateAssessmentTool(server: McpServer) {
   server.registerTool(
@@ -23,7 +23,9 @@ export function registerCreateAssessmentTool(server: McpServer) {
       `,
       inputSchema: {
         instanceId: z.string().describe('The instance ID of the device to assess. Must be a valid instance ID.'),
-        bundleId: z.string().describe('The bundle to use for the assessment. Must be a valid bundle ID. E.g. `com.android.egg`.'),
+        bundleId: z
+          .string()
+          .describe('The bundle to use for the assessment. Must be a valid bundle ID. E.g. `com.android.egg`.'),
         wordlistId: z
           .string()
           .optional()
@@ -36,7 +38,10 @@ export function registerCreateAssessmentTool(server: McpServer) {
         openWorldHint: false,
       },
     },
-    async ({ instanceId, bundleId, wordlistId }: { instanceId: string, bundleId: string, wordlistId?: string }, extra) => {
+    async (
+      { instanceId, bundleId, wordlistId }: { instanceId: string; bundleId: string; wordlistId?: string },
+      extra,
+    ) => {
       try {
         const client = getClientFromExtra(extra);
         const assessment = await client.matrix.assessments.create({
@@ -47,6 +52,6 @@ export function registerCreateAssessmentTool(server: McpServer) {
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }

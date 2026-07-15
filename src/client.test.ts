@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CorelliumClient } from '@corellium/sdk';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCorelliumConfig, getCorelliumClient, getCorelliumConfig } from './client';
 
 describe('createCorelliumConfig', () => {

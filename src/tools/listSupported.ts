@@ -1,9 +1,8 @@
-import { z } from 'zod';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getClientFromExtra, getTenantKey } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError } from '../utils/toolResult';
-
 import type { Model, ModelFirmware } from '@corellium/sdk';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+import { getClientFromExtra, getTenantKey } from '../utils/getClientFromExtra';
+import { toolError, toolSuccess } from '../utils/toolResult';
 
 // Response caches. Entries are keyed by tenant (token+host hash) AND the request
 // argument, so different arguments never serve each other's data and one user's
@@ -19,23 +18,6 @@ function pruneExpired(cache: Map<string, { at: number }>, now: number): void {
     if (now - entry.at >= CACHE_DURATION_MS) cache.delete(key);
   }
 }
-
-type supportedDevicesSchema = z.infer<typeof supportedDevicesSchema>;
-
-const supportedDevicesSchema = z.array(
-  z.object({
-    name: z.string(),
-    description: z.string(),
-    flavor: z.string(),
-    type: z.string(),
-    model: z.string(),
-    boardConfig: z.string().optional(),
-    platform: z.string().optional(),
-    cpid: z.number().optional(),
-    bdid: z.number().optional(),
-    ipsw: z.string().optional(),
-  })
-);
 
 export function registerListSupportedDevicesTool(server: McpServer) {
   server.registerTool(
@@ -82,24 +64,9 @@ export function registerListSupportedDevicesTool(server: McpServer) {
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }
-
-type supportedFirmwaresSchema = z.infer<typeof supportedFirmwaresSchema>;
-
-const supportedFirmwaresSchema = z.array(
-  z.object({
-    type: z.string(),
-    os: z.string(),
-    osbuild: z.string(),
-    origFwPackageUrl: z.string(),
-    filename: z.string(),
-    url: z.string(),
-    releasedate: z.string(),
-    rooted: z.boolean().nullable(),
-  })
-);
 
 export function registerListSupportedFirmwaresTool(server: McpServer) {
   server.registerTool(
@@ -151,7 +118,7 @@ export function registerListSupportedFirmwaresTool(server: McpServer) {
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }
 

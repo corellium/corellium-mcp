@@ -1,9 +1,9 @@
-import express from 'express';
-import { randomUUID } from 'crypto';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { randomUUID } from 'node:crypto';
 import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
+import express from 'express';
 import { verifyAccessToken } from '../auth/tokenVerifier';
 
 interface HttpServerOptions {
@@ -26,10 +26,7 @@ const SESSION_SWEEP_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
  * Starts the MCP server with StreamableHTTP transport.
  * Each authenticated session gets its own transport and McpServer instance.
  */
-export async function startHttpServer(
-  createServer: () => McpServer,
-  options: HttpServerOptions
-): Promise<void> {
+export async function startHttpServer(createServer: () => McpServer, options: HttpServerOptions): Promise<void> {
   const { port, bindHost = '127.0.0.1', allowedOrigins } = options;
   const app = express();
   app.use(express.json());
@@ -116,7 +113,7 @@ export async function startHttpServer(
       if (sessionId && transports.has(sessionId)) {
         // Existing session
         touch(sessionId);
-        await transports.get(sessionId)!.transport.handleRequest(req, res, req.body);
+        await transports.get(sessionId)?.transport.handleRequest(req, res, req.body);
         return;
       }
 
@@ -159,8 +156,9 @@ export async function startHttpServer(
         error: { code: -32000, message: 'Bad Request: provide mcp-session-id or send initialize' },
         id: null,
       });
-    } catch (err: any) {
-      console.error('MCP request error:', err.message);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.error('MCP request error:', message);
       if (!res.headersSent) {
         res.status(500).json({ error: 'Internal server error' });
       }
@@ -175,14 +173,14 @@ export async function startHttpServer(
       return;
     }
     touch(sessionId);
-    await transports.get(sessionId)!.transport.handleRequest(req, res);
+    await transports.get(sessionId)?.transport.handleRequest(req, res);
   });
 
   // MCP DELETE — terminate session
   app.delete('/mcp', authMiddleware, async (req: express.Request, res: express.Response) => {
     const sessionId = req.headers['mcp-session-id'] as string | undefined;
     if (sessionId && transports.has(sessionId)) {
-      await transports.get(sessionId)!.transport.handleRequest(req, res);
+      await transports.get(sessionId)?.transport.handleRequest(req, res);
     } else {
       res.status(404).json({ error: 'Session not found' });
     }

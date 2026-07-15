@@ -1,7 +1,7 @@
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError } from '../utils/toolResult';
+import { toolError, toolSuccess } from '../utils/toolResult';
 
 export function registerRunMatrixTestTool(server: McpServer) {
   server.registerTool(
@@ -25,7 +25,7 @@ export function registerRunMatrixTestTool(server: McpServer) {
         openWorldHint: false,
       },
     },
-    async ({ instanceId, assessmentId }: { instanceId: string, assessmentId: string }, extra) => {
+    async ({ instanceId, assessmentId }: { instanceId: string; assessmentId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
         const result = await client.matrix.assessments.runTests({ instanceId, assessmentId });
@@ -33,6 +33,6 @@ export function registerRunMatrixTestTool(server: McpServer) {
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }

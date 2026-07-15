@@ -1,9 +1,9 @@
 import fs from 'node:fs';
-import { z } from 'zod';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { V3DownloadReportFormatEnum } from '@corellium/sdk';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
 import { getClientFromExtra, isHttpRequest } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError } from '../utils/toolResult';
+import { toolError, toolSuccess } from '../utils/toolResult';
 
 export function registerDownloadMatrixTestResultsTool(server: McpServer) {
   server.registerTool(
@@ -18,7 +18,9 @@ export function registerDownloadMatrixTestResultsTool(server: McpServer) {
       `,
       inputSchema: {
         instanceId: z.string().describe('The instance ID of the device to assess. Must be a valid instance ID.'),
-        assessmentId: z.string().describe('The ID of the assessment to retrieve results from. Must be a valid assessment ID.'),
+        assessmentId: z
+          .string()
+          .describe('The ID of the assessment to retrieve results from. Must be a valid assessment ID.'),
       },
       annotations: {
         readOnlyHint: false,
@@ -27,7 +29,7 @@ export function registerDownloadMatrixTestResultsTool(server: McpServer) {
         openWorldHint: false,
       },
     },
-    async ({ instanceId, assessmentId }: { instanceId: string, assessmentId: string }, extra) => {
+    async ({ instanceId, assessmentId }: { instanceId: string; assessmentId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
         const report = await client.matrix.assessments.downloadReport({
@@ -49,6 +51,6 @@ export function registerDownloadMatrixTestResultsTool(server: McpServer) {
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }

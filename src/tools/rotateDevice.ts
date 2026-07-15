@@ -1,7 +1,7 @@
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError } from '../utils/toolResult';
+import { toolError, toolSuccess } from '../utils/toolResult';
 
 export function registerRotateDeviceTool(server: McpServer) {
   server.registerTool(
@@ -11,7 +11,12 @@ export function registerRotateDeviceTool(server: McpServer) {
       description: 'Rotate the device to a specified orientation.',
       inputSchema: {
         instanceId: z.string().describe('The instance ID of the device to rotate.'),
-        orientation: z.number().int().min(0).max(3).describe('Rotation: 0=portrait, 1=landscape-left, 2=portrait-upside-down, 3=landscape-right.'),
+        orientation: z
+          .number()
+          .int()
+          .min(0)
+          .max(3)
+          .describe('Rotation: 0=portrait, 1=landscape-left, 2=portrait-upside-down, 3=landscape-right.'),
       },
       annotations: {
         readOnlyHint: false,
@@ -28,6 +33,6 @@ export function registerRotateDeviceTool(server: McpServer) {
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }

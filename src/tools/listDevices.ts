@@ -1,7 +1,7 @@
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError } from '../utils/toolResult';
-import { paginationSchema, PaginationArgs } from './pagination';
+import { toolError, toolSuccess } from '../utils/toolResult';
+import { type PaginationArgs, paginationSchema } from './pagination';
 
 export function registerListDevicesTool(server: McpServer) {
   server.registerTool(
@@ -24,6 +24,6 @@ export function registerListDevicesTool(server: McpServer) {
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }

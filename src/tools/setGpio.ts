@@ -1,8 +1,8 @@
-import { z } from 'zod';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { GpiosState } from '@corellium/sdk';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError } from '../utils/toolResult';
+import { toolError, toolSuccess } from '../utils/toolResult';
 
 // A single named GPIO bank definition, matching the SDK GpioStateDefinition:
 // `bitCount` is the number of bits per member, `banks` is an array of banks,
@@ -10,9 +10,7 @@ import { toolSuccess, toolError } from '../utils/toolResult';
 const gpioStateDefinition = z
   .object({
     bitCount: z.number().describe('Count of bits in members of this bank.'),
-    banks: z
-      .array(z.array(z.number()))
-      .describe('Bits for each bank of this name, as an array of arrays.'),
+    banks: z.array(z.array(z.number())).describe('Bits for each bank of this name, as an array of arrays.'),
   })
   .describe('State of one named GPIO group.');
 
@@ -27,9 +25,7 @@ export function registerSetGpioTool(server: McpServer) {
         instanceId: z.string(),
         gpios: z
           .record(gpioStateDefinition)
-          .describe(
-            'Map of GPIO group name → { bitCount, banks }, e.g. { "led": { "bitCount": 1, "banks": [[1]] } }.'
-          ),
+          .describe('Map of GPIO group name → { bitCount, banks }, e.g. { "led": { "bitCount": 1, "banks": [[1]] } }.'),
       },
       annotations: {
         readOnlyHint: false,
@@ -40,7 +36,7 @@ export function registerSetGpioTool(server: McpServer) {
     },
     async (
       { instanceId, gpios }: { instanceId: string; gpios: Record<string, { bitCount: number; banks: number[][] }> },
-      extra
+      extra,
     ) => {
       try {
         const client = getClientFromExtra(extra);
@@ -52,6 +48,6 @@ export function registerSetGpioTool(server: McpServer) {
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }

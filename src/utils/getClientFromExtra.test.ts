@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
 import { CorelliumClient } from '@corellium/sdk';
+import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../config', () => ({
   CORELLIUM_API_KEY: '',

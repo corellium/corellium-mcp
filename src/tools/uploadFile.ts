@@ -1,9 +1,9 @@
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { z } from 'zod';
 import fs from 'node:fs';
 import path from 'node:path';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
 import { getClientFromExtra, isHttpRequest } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError, httpFilesystemDisabledError } from '../utils/toolResult';
+import { httpFilesystemDisabledError, toolError, toolSuccess } from '../utils/toolResult';
 
 export function registerUploadFileTool(server: McpServer) {
   server.registerTool(
@@ -30,7 +30,7 @@ export function registerUploadFileTool(server: McpServer) {
         localPath: z
           .string()
           .describe(
-            'The local path of the file to upload. Must be a valid full path to the file on the local machine. E.g. /path/to/app.ipa'
+            'The local path of the file to upload. Must be a valid full path to the file on the local machine. E.g. /path/to/app.ipa',
           ),
       },
       annotations: {
@@ -40,7 +40,10 @@ export function registerUploadFileTool(server: McpServer) {
         openWorldHint: false,
       },
     },
-    async ({ instanceId, devicePath, localPath }: { instanceId: string; devicePath: string; localPath: string }, extra) => {
+    async (
+      { instanceId, devicePath, localPath }: { instanceId: string; devicePath: string; localPath: string },
+      extra,
+    ) => {
       // localPath is read from the server filesystem; over HTTP that is a remote
       // read primitive. Only expose it to the single local user in stdio mode.
       if (isHttpRequest(extra)) {
@@ -68,6 +71,6 @@ export function registerUploadFileTool(server: McpServer) {
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }

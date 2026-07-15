@@ -1,8 +1,8 @@
-import { z } from 'zod';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import fs from 'node:fs';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
 import { getClientFromExtra, isHttpRequest } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError, httpFilesystemDisabledError } from '../utils/toolResult';
+import { httpFilesystemDisabledError, toolError, toolSuccess } from '../utils/toolResult';
 
 export function registerDownloadPcapTool(server: McpServer) {
   server.registerTool(
@@ -37,6 +37,6 @@ export function registerDownloadPcapTool(server: McpServer) {
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }

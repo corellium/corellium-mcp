@@ -2,8 +2,8 @@
 import { createRequire } from 'node:module';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { CORELLIUM_API_HOST, CORELLIUM_API_KEY, MCP_ALLOWED_ORIGINS, MCP_BIND_HOST, MCP_PORT } from './config';
 import * as tools from './tools';
-import { MCP_PORT, MCP_BIND_HOST, MCP_ALLOWED_ORIGINS, CORELLIUM_API_KEY, CORELLIUM_API_HOST } from './config';
 import { startHttpServer } from './transports/http';
 
 declare global {
@@ -31,7 +31,7 @@ function createServer(): McpServer {
       name: 'corellium-mcp',
       version: SERVER_VERSION,
     },
-    { instructions: SERVER_INSTRUCTIONS }
+    { instructions: SERVER_INSTRUCTIONS },
   );
 
   // Workflow helper — register first so agents discover it early

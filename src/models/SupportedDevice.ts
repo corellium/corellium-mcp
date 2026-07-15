@@ -1,7 +1,7 @@
 // SupportedDevice schema for Corellium MCP
 
 export type Firmware = {
-  metadata: any | null;
+  metadata: unknown | null;
   firmware_assets: string[];
   filename: string;
   size: number;
@@ -38,5 +38,5 @@ export type SupportedDevice = {
   firmwares: Firmware[];
   peripherals?: boolean;
   quotas?: Quotas;
-  [key: string]: any;
+  [key: string]: unknown;
 };

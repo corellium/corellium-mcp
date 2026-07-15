@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
 import { FetchError, RequiredError, ResponseError } from '@corellium/sdk';
+import { describe, expect, it, vi } from 'vitest';
 import { capText, httpFilesystemDisabledError, MAX_TEXT_BYTES, toolError, toolSuccess } from './toolResult';
 
 vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -8,9 +8,7 @@ describe('toolSuccess', () => {
   it('wraps data as JSON text content without isError', () => {
     const result = toolSuccess({ id: 'abc', state: 'on' });
     expect(result.isError).toBeUndefined();
-    expect(result.content).toEqual([
-      { type: 'text', text: '{"id":"abc","state":"on"}' },
-    ]);
+    expect(result.content).toEqual([{ type: 'text', text: '{"id":"abc","state":"on"}' }]);
   });
 
   it('caps oversized payloads', () => {

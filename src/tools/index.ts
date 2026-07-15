@@ -1,31 +1,70 @@
+import { registerAssignRoleTool } from './assignRole';
 import { registerCreateAssessmentTool } from './createAssessment';
 import { registerCreateDeviceTool } from './createDevice';
-import { registerCreateImageTool } from "./createImage";
+import { registerCreateImageTool } from './createImage';
 import { registerCreateProjectTool } from './createProject';
 import { registerCreateScreenshotTool } from './createScreenshot';
+import { registerCreateSnapshotTool } from './createSnapshot';
+import { registerCreateUserTool } from './createUser';
 import { registerDeleteDeviceTool } from './deleteDevice';
+import { registerDeleteFileTool } from './deleteFile';
 import { registerDeleteProjectTool } from './deleteProject';
+import { registerDeleteSnapshotTool } from './deleteSnapshot';
+import { registerDeleteUserTool } from './deleteUser';
+import { registerDisableCoreTraceTool } from './disableCoreTrace';
+import { registerDisableExposedPortTool } from './disableExposedPort';
+import { registerDisableHyperTraceTool } from './disableHyperTrace';
+import { registerDisableNetworkMonitorTool } from './disableNetworkMonitor';
 import { registerDownloadMatrixTestResultsTool } from './downloadMatrixTestResults';
+import { registerDownloadPcapTool } from './downloadPcap';
+import { registerEnableCoreTraceTool } from './enableCoreTrace';
+import { registerEnableExposedPortTool } from './enableExposedPort';
+import { registerEnableHyperTraceTool } from './enableHyperTrace';
+// Network monitoring
+import { registerEnableNetworkMonitorTool } from './enableNetworkMonitor';
 import { registerGetAppInstallStatusTool } from './getAppInstallStatus';
+// Console & debugging
+import { registerGetConsoleLogTool } from './getConsoleLog';
 import { registerGetDeviceTool } from './getDevice';
 import { registerGetDeviceStatusTool } from './getDeviceStatus';
+// Device files
+import { registerGetFileTool } from './getFile';
 import { registerGetImageMetadataTool } from './getImageMetadata';
+import { registerGetKernelPanicsTool } from './getKernelPanics';
+import { registerGetPeripheralsTool } from './getPeripherals';
+// System & configuration
+import { registerGetSystemPropertyTool } from './getSystemProperty';
+import { registerGetVpnConfigTool } from './getVpnConfig';
 import { registerHelperTool } from './helper';
 import { registerInstallAppTool } from './installApp';
+import { registerInstallProfileTool } from './installProfile';
 import { registerKillAppTool } from './killApp';
 import { registerListAppsTool } from './listApps';
-import { registerListDevicesTool } from './listDevices';
 import { registerListAssessmentsTool } from './listAssessments';
+import { registerListDevicesTool } from './listDevices';
+// iOS profiles
+import { registerListProfilesTool } from './listProfiles';
+import { registerListProjectDevicesTool } from './listProjectDevices';
 import { registerListProjectsTool } from './listProjects';
+import { registerListRolesTool } from './listRoles';
+// Snapshots
+import { registerListSnapshotsTool } from './listSnapshots';
 import { registerListSupportedDevicesTool, registerListSupportedFirmwaresTool } from './listSupported';
+import { registerListTeamsTool } from './listTeams';
+// Admin
+import { registerListUsersTool } from './listUsers';
 import { registerLockDeviceTool } from './lockDevice';
 import { registerPauseDeviceTool } from './pauseDevice';
 import { registerRebootDeviceTool } from './rebootDevice';
+import { registerRenameSnapshotTool } from './renameSnapshot';
+import { registerRestoreSnapshotTool } from './restoreSnapshot';
 import { registerRotateDeviceTool } from './rotateDevice';
 import { registerRunAppTool } from './runApp';
 import { registerRunMatrixTestTool } from './runMatrixTest';
 import { registerSendInputTool } from './sendInput';
 import { registerSendMessageTool } from './sendMessage';
+import { registerSetGpioTool } from './setGpio';
+import { registerSetPeripheralsTool } from './setPeripherals';
 import { registerStartAssessmentMonitoringTool } from './startAssessmentMonitoring';
 import { registerStartDeviceTool } from './startDevice';
 import { registerStopAssessmentMonitoringTool } from './stopAssessmentMonitoring';
@@ -34,57 +73,10 @@ import { registerUninstallAppTool } from './uninstallApp';
 import { registerUnlockDeviceTool } from './unlockDevice';
 import { registerUnpauseDeviceTool } from './unpauseDevice';
 import { registerUpdateDeviceTool } from './updateDevice';
-import { registerUploadFileTool } from './uploadFile';
-
-// Snapshots
-import { registerListSnapshotsTool } from './listSnapshots';
-import { registerCreateSnapshotTool } from './createSnapshot';
-import { registerRestoreSnapshotTool } from './restoreSnapshot';
-import { registerDeleteSnapshotTool } from './deleteSnapshot';
-import { registerRenameSnapshotTool } from './renameSnapshot';
-
-// Network monitoring
-import { registerEnableNetworkMonitorTool } from './enableNetworkMonitor';
-import { registerDisableNetworkMonitorTool } from './disableNetworkMonitor';
-import { registerDownloadPcapTool } from './downloadPcap';
-import { registerEnableExposedPortTool } from './enableExposedPort';
-import { registerDisableExposedPortTool } from './disableExposedPort';
-
-// Console & debugging
-import { registerGetConsoleLogTool } from './getConsoleLog';
-import { registerEnableCoreTraceTool } from './enableCoreTrace';
-import { registerDisableCoreTraceTool } from './disableCoreTrace';
-import { registerEnableHyperTraceTool } from './enableHyperTrace';
-import { registerDisableHyperTraceTool } from './disableHyperTrace';
-import { registerGetKernelPanicsTool } from './getKernelPanics';
-
-// System & configuration
-import { registerGetSystemPropertyTool } from './getSystemProperty';
-import { registerSetGpioTool } from './setGpio';
-import { registerGetPeripheralsTool } from './getPeripherals';
-import { registerSetPeripheralsTool } from './setPeripherals';
-
-// Device files
-import { registerGetFileTool } from './getFile';
-import { registerDeleteFileTool } from './deleteFile';
-import { registerWriteFileTool } from './writeFile';
-
-// iOS profiles
-import { registerListProfilesTool } from './listProfiles';
-import { registerInstallProfileTool } from './installProfile';
-
 // Projects (extended)
 import { registerUpdateProjectTool } from './updateProject';
-import { registerListProjectDevicesTool } from './listProjectDevices';
-import { registerGetVpnConfigTool } from './getVpnConfig';
-
-// Admin
-import { registerListUsersTool } from './listUsers';
-import { registerCreateUserTool } from './createUser';
-import { registerDeleteUserTool } from './deleteUser';
-import { registerListTeamsTool } from './listTeams';
-import { registerListRolesTool } from './listRoles';
-import { registerAssignRoleTool } from './assignRole';
+import { registerUploadFileTool } from './uploadFile';
+import { registerWriteFileTool } from './writeFile';
 
 export {
   registerCreateAssessmentTool,
@@ -125,21 +117,18 @@ export {
   registerUnpauseDeviceTool,
   registerUpdateDeviceTool,
   registerUploadFileTool,
-
   // Snapshots
   registerListSnapshotsTool,
   registerCreateSnapshotTool,
   registerRestoreSnapshotTool,
   registerDeleteSnapshotTool,
   registerRenameSnapshotTool,
-
   // Network monitoring
   registerEnableNetworkMonitorTool,
   registerDisableNetworkMonitorTool,
   registerDownloadPcapTool,
   registerEnableExposedPortTool,
   registerDisableExposedPortTool,
-
   // Console & debugging
   registerGetConsoleLogTool,
   registerEnableCoreTraceTool,
@@ -147,27 +136,22 @@ export {
   registerEnableHyperTraceTool,
   registerDisableHyperTraceTool,
   registerGetKernelPanicsTool,
-
   // System & configuration
   registerGetSystemPropertyTool,
   registerSetGpioTool,
   registerGetPeripheralsTool,
   registerSetPeripheralsTool,
-
   // Device files
   registerGetFileTool,
   registerDeleteFileTool,
   registerWriteFileTool,
-
   // iOS profiles
   registerListProfilesTool,
   registerInstallProfileTool,
-
   // Projects (extended)
   registerUpdateProjectTool,
   registerListProjectDevicesTool,
   registerGetVpnConfigTool,
-
   // Admin
   registerListUsersTool,
   registerCreateUserTool,

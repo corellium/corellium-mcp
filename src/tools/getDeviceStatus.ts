@@ -1,15 +1,14 @@
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { getClientFromExtra } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError } from '../utils/toolResult';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { getClientFromExtra } from '../utils/getClientFromExtra';
+import { toolError, toolSuccess } from '../utils/toolResult';
 
 export function registerGetDeviceStatusTool(server: McpServer) {
   server.registerTool(
     'get-device-status',
     {
       title: 'Get Device Status',
-      description:
-        'Get the status of the device.',
+      description: 'Get the status of the device.',
       inputSchema: {
         instanceId: z
           .string()
@@ -28,6 +27,6 @@ export function registerGetDeviceStatusTool(server: McpServer) {
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }

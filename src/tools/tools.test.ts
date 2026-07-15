@@ -1,8 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ResponseError } from '@corellium/sdk';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Capture registered tool handlers by name instead of standing up a real MCP server.
-type ToolHandler = (args: Record<string, unknown>, extra: unknown) => Promise<{
+type ToolHandler = (
+  args: Record<string, unknown>,
+  extra: unknown,
+) => Promise<{
   content: Array<{ type: string; text?: string }>;
   isError?: boolean;
 }>;
@@ -33,20 +36,20 @@ vi.mock('../utils/getClientFromExtra', () => ({
   isHttpRequest: () => httpMode,
 }));
 
+import { registerCreateAssessmentTool } from './createAssessment';
+import { registerDeleteDeviceTool } from './deleteDevice';
+import { registerDeleteSnapshotTool } from './deleteSnapshot';
+import { registerDownloadPcapTool } from './downloadPcap';
 import { registerGetDeviceTool } from './getDevice';
-import { registerStartDeviceTool } from './startDevice';
+import { registerInstallProfileTool } from './installProfile';
+import { registerListAssessmentsTool } from './listAssessments';
+import { registerListDevicesTool } from './listDevices';
 import { registerListProjectsTool } from './listProjects';
 import { registerListSnapshotsTool } from './listSnapshots';
-import { registerDeleteSnapshotTool } from './deleteSnapshot';
-import { registerCreateAssessmentTool } from './createAssessment';
-import { registerListAssessmentsTool } from './listAssessments';
-import { registerDeleteDeviceTool } from './deleteDevice';
-import { registerListDevicesTool } from './listDevices';
-import { registerSetGpioTool } from './setGpio';
-import { registerDownloadPcapTool } from './downloadPcap';
-import { registerUploadFileTool } from './uploadFile';
-import { registerInstallProfileTool } from './installProfile';
 import { registerListSupportedFirmwaresTool } from './listSupported';
+import { registerSetGpioTool } from './setGpio';
+import { registerStartDeviceTool } from './startDevice';
+import { registerUploadFileTool } from './uploadFile';
 
 beforeEach(() => {
   registered.clear();
@@ -149,8 +152,9 @@ describe.each(cases)('$tool', ({ register, tool, args, expectedMethod, expectedP
     register(fakeServer);
     const handler = registered.get(tool);
     expect(handler).toBeDefined();
+    if (!handler) throw new Error(`Missing handler for ${tool}`);
 
-    const result = await handler!(args, {});
+    const result = await handler(args, {});
 
     expect(sdkCall).toHaveBeenCalledTimes(1);
     const [method, params] = sdkCall.mock.calls[0];
@@ -168,11 +172,13 @@ describe.each(cases)('$tool', ({ register, tool, args, expectedMethod, expectedP
     );
     register(fakeServer);
     const handler = registered.get(tool);
+    expect(handler).toBeDefined();
+    if (!handler) throw new Error(`Missing handler for ${tool}`);
 
-    const result = await handler!(args, {});
+    const result = await handler(args, {});
 
     expect(result.isError).toBe(true);
-    const payload = JSON.parse(result.content[0].text!);
+    const payload = JSON.parse(result.content[0].text ?? '');
     expect(payload.status).toBe(403);
   });
 });
@@ -207,13 +213,15 @@ describe('list-supported-firmwares device resolution', () => {
 
     registerListSupportedFirmwaresTool(fakeServer);
     const handler = registered.get('list-supported-firmwares');
-    const result = await handler!({ device: 'iphone17' }, {});
+    expect(handler).toBeDefined();
+    if (!handler) throw new Error('Missing list-supported-firmwares handler');
+    const result = await handler({ device: 'iphone17' }, {});
 
     expect(result.isError).toBeUndefined();
     const getSoftwareCall = sdkCall.mock.calls.find(([m]) => m === 'client.models.getSoftware');
     expect(getSoftwareCall).toBeDefined();
     // Must query by the matched model ("iPhone18,3"), not the flavor.
-    expect(getSoftwareCall![1]).toEqual({ model: 'iPhone18,3' });
+    expect(getSoftwareCall?.[1]).toEqual({ model: 'iPhone18,3' });
   });
 
   it('resolves an Android flavor whose model is shared across flavors', async () => {
@@ -227,11 +235,13 @@ describe('list-supported-firmwares device resolution', () => {
 
     registerListSupportedFirmwaresTool(fakeServer);
     const handler = registered.get('list-supported-firmwares');
-    const result = await handler!({ device: 'ranchu' }, {});
+    expect(handler).toBeDefined();
+    if (!handler) throw new Error('Missing list-supported-firmwares handler');
+    const result = await handler({ device: 'ranchu' }, {});
 
     expect(result.isError).toBeUndefined();
     const getSoftwareCall = sdkCall.mock.calls.find(([m]) => m === 'client.models.getSoftware');
-    expect(getSoftwareCall![1]).toEqual({ model: 'ranchu' });
+    expect(getSoftwareCall?.[1]).toEqual({ model: 'ranchu' });
   });
 
   it('returns iOS firmwares without a hardcoded build-id allowlist', async () => {
@@ -242,9 +252,11 @@ describe('list-supported-firmwares device resolution', () => {
 
     registerListSupportedFirmwaresTool(fakeServer);
     const handler = registered.get('list-supported-firmwares');
-    const result = await handler!({ device: 'iphone17a' }, {});
+    expect(handler).toBeDefined();
+    if (!handler) throw new Error('Missing list-supported-firmwares handler');
+    const result = await handler({ device: 'iphone17a' }, {});
 
-    const firmwares = JSON.parse(result.content[0].text!);
+    const firmwares = JSON.parse(result.content[0].text ?? '');
     expect(firmwares).toHaveLength(1); // not filtered out by an allowlist
     expect(firmwares[0].osbuild).toBe('ZZZZZ');
   });
@@ -263,7 +275,9 @@ describe('filesystem tools gated in HTTP mode', () => {
     httpMode = true;
     register(fakeServer);
     const handler = registered.get(tool);
-    const result = await handler!(args, { authInfo: { token: 't' } });
+    expect(handler).toBeDefined();
+    if (!handler) throw new Error(`Missing handler for ${tool}`);
+    const result = await handler(args, { authInfo: { token: 't' } });
 
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain('stdio');
