@@ -1,7 +1,7 @@
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError } from '../utils/toolResult';
+import { toolError, toolSuccess } from '../utils/toolResult';
 
 export function registerEnableHyperTraceTool(server: McpServer) {
   server.registerTool(
@@ -22,11 +22,11 @@ export function registerEnableHyperTraceTool(server: McpServer) {
     async ({ instanceId }: { instanceId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.hyperTrace.start({ instanceId, btraceEnableOptions: {} });
+        await client.hyperTrace.start({ instanceId, enableBtraceBody: {} });
         return toolSuccess({ success: true, instanceId });
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }

@@ -1,7 +1,7 @@
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError } from '../utils/toolResult';
+import { toolError, toolSuccess } from '../utils/toolResult';
 
 export function registerCreateDeviceTool(server: McpServer) {
   server.registerTool(
@@ -34,25 +34,28 @@ export function registerCreateDeviceTool(server: McpServer) {
         openWorldHint: false,
       },
     },
-    async ({
-      project,
-      name,
-      flavor,
-      os,
-      osbuild,
-      origFwPackageUrl,
-    }: {
-      project: string;
-      name: string;
-      flavor: string;
-      os: string;
-      osbuild: string;
-      origFwPackageUrl: string;
-    }, extra) => {
+    async (
+      {
+        project,
+        name,
+        flavor,
+        os,
+        osbuild,
+        origFwPackageUrl,
+      }: {
+        project: string;
+        name: string;
+        flavor: string;
+        os: string;
+        osbuild: string;
+        origFwPackageUrl: string;
+      },
+      extra,
+    ) => {
       try {
         const client = getClientFromExtra(extra);
         const instance = await client.instances.create({
-          instanceCreateOptions: {
+          createInstanceBody: {
             project,
             name,
             flavor,
@@ -65,6 +68,6 @@ export function registerCreateDeviceTool(server: McpServer) {
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }

@@ -1,8 +1,8 @@
+import type { InstanceInputBody } from '@corellium/sdk';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { InstanceInputRequest } from '@corellium/sdk';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError } from '../utils/toolResult';
+import { toolError, toolSuccess } from '../utils/toolResult';
 
 export function registerSendInputTool(server: McpServer) {
   server.registerTool(
@@ -12,7 +12,11 @@ export function registerSendInputTool(server: McpServer) {
       description: 'Send input events to a device (touch, keyboard, or button events).',
       inputSchema: {
         instanceId: z.string().describe('The instance ID of the device to send input to.'),
-        events: z.array(z.record(z.unknown())).describe('Array of input events. Each event can be a touch event ({buttons:["finger"], position:[[x,y]], wait:0}), keyboard event ({text:"hello"}), or button event ({buttons:["homeButton"]}).'),
+        events: z
+          .array(z.record(z.unknown()))
+          .describe(
+            'Array of input events. Each event can be a touch event ({buttons:["finger"], position:[[x,y]], wait:0}), keyboard event ({text:"hello"}), or button event ({buttons:["homeButton"]}).',
+          ),
       },
       annotations: {
         readOnlyHint: false,
@@ -26,12 +30,12 @@ export function registerSendInputTool(server: McpServer) {
         const client = getClientFromExtra(extra);
         const result = await client.instances.sendInput({
           instanceId,
-          instanceInputRequest: events as unknown as InstanceInputRequest[],
+          instanceInputBody: events as unknown as InstanceInputBody[],
         });
         return toolSuccess(result);
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }

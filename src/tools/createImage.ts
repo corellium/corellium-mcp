@@ -1,18 +1,15 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { z } from "zod";
-import { openAsBlob } from "fs";
-import {
-  ImageCreationRequestTypeEnum,
-  ImageCreationRequestEncodingEnum,
-} from "@corellium/sdk";
-import { getClientFromExtra, isHttpRequest } from "../utils/getClientFromExtra";
-import { toolSuccess, toolError, httpFilesystemDisabledError } from "../utils/toolResult";
+import { openAsBlob } from 'node:fs';
+import type { CreateImageBody } from '@corellium/sdk';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+import { getClientFromExtra, isHttpRequest } from '../utils/getClientFromExtra';
+import { httpFilesystemDisabledError, toolError, toolSuccess } from '../utils/toolResult';
 
 export function registerCreateImageTool(server: McpServer) {
   server.registerTool(
-    "create-image",
+    'create-image',
     {
-      title: "Create Image",
+      title: 'Create Image',
       description: `Create a new image (kernel, ramdisk, etc.) in Corellium.
       ⚠️ Note: This tool is NOT for uploading application files (such as IPA or APK files).
       To upload an app (e.g., "Upload my Cafe app"), use the upload-file tool instead.
@@ -26,13 +23,23 @@ export function registerCreateImageTool(server: McpServer) {
       - If the instance is required and not specified, prompt the user for the instance ID.
       `,
       inputSchema: {
-        type: z.string().describe("Image type (required). Allowed image types are `mast-wordlist`, `fwbinary`, `kernel`, `devicetree`, `ramdisk`, `loaderfile`, `sepfw`, `seprom`, `bootrom`, `llb`, `iboot`, `ibootdata`, `fwpackage`, `partition`, and `backup`."),
-        encoding: z.string().describe("How the file is stored (allowed: plain)"),
-        name: z.string().describe("Image name"),
-        file: z.string().describe("Local path to the file to upload. Must be the full path to the file on the local machine."),
-        encapsulated: z.boolean().optional().default(false).describe("Set to false if the uploaded file is not encapsulated inside an outer zipfile"),
-        project: z.string().optional().describe("Project ID"),
-        instance: z.string().describe("Instance ID"),
+        type: z
+          .string()
+          .describe(
+            'Image type (required). Allowed image types are `mast-wordlist`, `fwbinary`, `kernel`, `devicetree`, `ramdisk`, `loaderfile`, `sepfw`, `seprom`, `bootrom`, `llb`, `iboot`, `ibootdata`, `fwpackage`, `partition`, and `backup`.',
+          ),
+        encoding: z.string().describe('How the file is stored (allowed: plain)'),
+        name: z.string().describe('Image name'),
+        file: z
+          .string()
+          .describe('Local path to the file to upload. Must be the full path to the file on the local machine.'),
+        encapsulated: z
+          .boolean()
+          .optional()
+          .default(false)
+          .describe('Set to false if the uploaded file is not encapsulated inside an outer zipfile'),
+        project: z.string().optional().describe('Project ID'),
+        instance: z.string().describe('Instance ID'),
       },
       annotations: {
         readOnlyHint: false,
@@ -41,7 +48,26 @@ export function registerCreateImageTool(server: McpServer) {
         openWorldHint: false,
       },
     },
-    async ({ type, encoding, name, file, encapsulated, project, instance }: { type: string, encoding: string, name: string, file: string, encapsulated?: boolean, project?: string, instance?: string }, extra) => {
+    async (
+      {
+        type,
+        encoding,
+        name,
+        file,
+        encapsulated,
+        project,
+        instance,
+      }: {
+        type: string;
+        encoding: string;
+        name: string;
+        file: string;
+        encapsulated?: boolean;
+        project?: string;
+        instance?: string;
+      },
+      extra,
+    ) => {
       // `file` is read from the server filesystem; over HTTP that is a remote
       // read primitive. Only expose it to the single local user in stdio mode.
       if (isHttpRequest(extra)) {
@@ -49,16 +75,15 @@ export function registerCreateImageTool(server: McpServer) {
       }
       try {
         const client = getClientFromExtra(extra);
-        const created = await client.images.create({
-          imageCreationRequest: {
-            type: type as ImageCreationRequestTypeEnum,
-            encoding: encoding as ImageCreationRequestEncodingEnum,
-            name,
-            encapsulated,
-            project,
-            instance,
-          },
-        });
+        const createImageBody: CreateImageBody = {
+          type: type as CreateImageBody['type'],
+          encoding: encoding as CreateImageBody['encoding'],
+          name,
+          encapsulated,
+          project,
+          instance,
+        };
+        const created = await client.images.create({ createImageBody });
         const image = await client.images.uploadData({
           imageId: created.id,
           file: await openAsBlob(file),
@@ -67,6 +92,6 @@ export function registerCreateImageTool(server: McpServer) {
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }

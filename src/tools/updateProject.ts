@@ -1,8 +1,8 @@
+import type { PatchProjectBody } from '@corellium/sdk';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError } from '../utils/toolResult';
-import type { ProjectPatchInput } from '@corellium/sdk';
+import { toolError, toolSuccess } from '../utils/toolResult';
 
 export function registerUpdateProjectTool(server: McpServer) {
   server.registerTool(
@@ -13,7 +13,10 @@ export function registerUpdateProjectTool(server: McpServer) {
       inputSchema: {
         projectId: z.string().describe('The project ID to update.'),
         name: z.string().optional().describe('New name for the project.'),
-        quotas: z.object({ cores: z.number().int().optional() }).optional().describe('Resource quotas (e.g. { cores: 8 }).'),
+        quotas: z
+          .object({ cores: z.number().int().optional() })
+          .optional()
+          .describe('Resource quotas (e.g. { cores: 8 }).'),
       },
       annotations: {
         readOnlyHint: false,
@@ -25,14 +28,14 @@ export function registerUpdateProjectTool(server: McpServer) {
     async ({ projectId, name, quotas }: { projectId: string; name?: string; quotas?: { cores?: number } }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const projectPatchInput: ProjectPatchInput = {};
-        if (name !== undefined) projectPatchInput.name = name;
-        if (quotas?.cores !== undefined) projectPatchInput.quotas = { cores: quotas.cores };
-        const project = await client.projects.patch({ projectId, projectPatchInput });
+        const patchProjectBody: PatchProjectBody = {};
+        if (name !== undefined) patchProjectBody.name = name;
+        if (quotas?.cores !== undefined) patchProjectBody.quotas = { cores: quotas.cores };
+        const project = await client.projects.patch({ projectId, patchProjectBody });
         return toolSuccess(project);
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }

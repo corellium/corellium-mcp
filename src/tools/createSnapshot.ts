@@ -1,7 +1,7 @@
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
-import { toolSuccess, toolError } from '../utils/toolResult';
+import { toolError, toolSuccess } from '../utils/toolResult';
 
 export function registerCreateSnapshotTool(server: McpServer) {
   server.registerTool(
@@ -25,12 +25,12 @@ export function registerCreateSnapshotTool(server: McpServer) {
         const client = getClientFromExtra(extra);
         const snapshot = await client.snapshots.create({
           instanceId,
-          createSnapshotRequest: { name },
+          createSnapshotBody: { name },
         });
         return toolSuccess(snapshot);
       } catch (error) {
         return toolError(error);
       }
-    }
+    },
   );
 }
