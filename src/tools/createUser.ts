@@ -33,9 +33,7 @@ export function registerCreateUserTool(server: McpServer) {
     ) => {
       try {
         const client = getClientFromExtra(extra);
-        const user = await client.users.create({
-          createUserBody: { name, label: name, email, password, administrator },
-        });
+        const user = await client.users.create({ name, label: name, email, password, administrator });
         return toolSuccess(user);
       } catch (error) {
         return toolError(error);

@@ -141,7 +141,7 @@ const cases: Case[] = [
     tool: 'set-gpio',
     args: { instanceId: 'i-7', gpios: { led: { bitCount: 1, banks: [[1]] } } },
     expectedMethod: 'client.instances.setGpios',
-    expectedParams: { instanceId: 'i-7', gpiosState: { led: { bitCount: 1, banks: [[1]] } } },
+    expectedParams: { instanceId: 'i-7', led: { bitCount: 1, banks: [[1]] } },
     resolves: { led: { bitCount: 1, banks: [[1]] } },
   },
 ];

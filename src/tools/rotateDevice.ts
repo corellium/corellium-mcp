@@ -28,7 +28,7 @@ export function registerRotateDeviceTool(server: McpServer) {
     async ({ instanceId, orientation }: { instanceId: string; orientation: number }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.instances.rotate({ instanceId, rotateBody: { orientation } });
+        await client.instances.rotate({ instanceId, orientation });
         return toolSuccess({ success: true });
       } catch (error) {
         return toolError(error);

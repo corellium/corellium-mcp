@@ -22,9 +22,7 @@ export function registerCreateProjectTool(server: McpServer) {
     async ({ name }: { name: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const project = await client.projects.create({
-          createProjectBody: { name },
-        });
+        const project = await client.projects.create({ name });
         return toolSuccess(project);
       } catch (error) {
         return toolError(error);

@@ -42,7 +42,7 @@ export function registerSetGpioTool(server: McpServer) {
         const client = getClientFromExtra(extra);
         const result = await client.instances.setGpios({
           instanceId,
-          gpiosState: gpios as unknown as GpiosState,
+          ...(gpios as unknown as GpiosState),
         });
         return toolSuccess(result);
       } catch (error) {

@@ -23,10 +23,7 @@ export function registerRenameSnapshotTool(server: McpServer) {
     async ({ snapshotId, name }: { snapshotId: string; name: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const snapshot = await client.snapshots.updateById({
-          snapshotId,
-          v3UpdateSnapshotRequest: { name },
-        });
+        const snapshot = await client.snapshots.updateById({ snapshotId, name });
         return toolSuccess(snapshot);
       } catch (error) {
         return toolError(error);

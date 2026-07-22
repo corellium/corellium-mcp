@@ -23,10 +23,7 @@ export function registerCreateSnapshotTool(server: McpServer) {
     async ({ instanceId, name }: { instanceId: string; name: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const snapshot = await client.snapshots.create({
-          instanceId,
-          createSnapshotBody: { name },
-        });
+        const snapshot = await client.snapshots.create({ instanceId, name });
         return toolSuccess(snapshot);
       } catch (error) {
         return toolError(error);

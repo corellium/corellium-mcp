@@ -1,4 +1,4 @@
-import { ProjectsApi, V3GetProjectVpnConfigFormatEnum } from '@corellium/sdk';
+import { ProjectsApi } from '@corellium/sdk';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { getConfigFromExtra } from '../utils/getClientFromExtra';
@@ -23,7 +23,7 @@ export function registerGetVpnConfigTool(server: McpServer) {
         const projectsApi = new ProjectsApi(getConfigFromExtra(extra));
         const res = await projectsApi.v3GetProjectVpnConfigRaw({
           projectId,
-          format: V3GetProjectVpnConfigFormatEnum.Ovpn,
+          format: 'ovpn',
         });
         const config = await res.raw.text();
         return { content: [{ type: 'text' as const, text: config }] };

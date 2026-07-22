@@ -36,7 +36,7 @@ export function registerUpdateDeviceTool(server: McpServer) {
         if (bootOptions !== undefined) {
           patchInstanceBody.bootOptions = bootOptions as unknown as InstanceBootOptions;
         }
-        const instance = await client.instances.patch({ instanceId, patchInstanceBody });
+        const instance = await client.instances.patch({ instanceId, ...patchInstanceBody });
         return toolSuccess(instance);
       } catch (error) {
         return toolError(error);

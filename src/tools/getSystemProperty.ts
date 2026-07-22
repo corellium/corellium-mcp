@@ -21,10 +21,7 @@ export function registerGetSystemPropertyTool(server: McpServer) {
     async ({ instanceId, property }: { instanceId: string; property: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const result = await client.agent.system.getProp({
-          instanceId,
-          agentSystemGetPropBody: { property },
-        });
+        const result = await client.agent.system.getProp({ instanceId, property });
         return toolSuccess(result);
       } catch (error) {
         return toolError(error);

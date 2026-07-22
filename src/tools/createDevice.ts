@@ -55,14 +55,12 @@ export function registerCreateDeviceTool(server: McpServer) {
       try {
         const client = getClientFromExtra(extra);
         const instance = await client.instances.create({
-          createInstanceBody: {
-            project,
-            name,
-            flavor,
-            os,
-            osBuild: osbuild,
-            fwPackage: origFwPackageUrl,
-          },
+          project,
+          name,
+          flavor,
+          os,
+          osBuild: osbuild,
+          fwPackage: origFwPackageUrl,
         });
         return toolSuccess(instance);
       } catch (error) {

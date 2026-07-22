@@ -83,7 +83,7 @@ export function registerCreateImageTool(server: McpServer) {
           project,
           instance,
         };
-        const created = await client.images.create({ createImageBody });
+        const created = await client.images.create({ ...createImageBody });
         const image = await client.images.uploadData({
           imageId: created.id,
           file: await openAsBlob(file),
