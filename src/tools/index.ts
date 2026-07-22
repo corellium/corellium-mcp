@@ -1,3 +1,22 @@
+// Agent: Android containers
+import {
+  registerGetContainerHealthTool,
+  registerListContainersTool,
+  registerStartContainerAppMonitoredTool,
+  registerStartContainerAppTool,
+  registerStartContainerTool,
+  registerStopContainerAppTool,
+  registerStopContainerTool,
+} from './agentContainers';
+// Agent: Frida
+import { registerKillFridaTool, registerListFridaProcessesTool, registerRunFridaTool } from './agentFrida';
+// Agent: system
+import {
+  registerGetNetworkTool,
+  registerInstallOpenGappsTool,
+  registerSetDevicePropertiesTool,
+  registerShutdownDeviceTool,
+} from './agentSystem';
 import { registerAssignRoleTool } from './assignRole';
 import { registerCreateAssessmentTool } from './createAssessment';
 import { registerCreateDeviceTool } from './createDevice';
@@ -36,8 +55,50 @@ import { registerGetPeripheralsTool } from './getPeripherals';
 import { registerGetSystemPropertyTool } from './getSystemProperty';
 import { registerGetVpnConfigTool } from './getVpnConfig';
 import { registerHelperTool } from './helper';
+// Hooks (hypervisor)
+import {
+  registerClearHooksTool,
+  registerCreateHookTool,
+  registerDeleteHookTool,
+  registerExecuteHooksTool,
+  registerGetHookTool,
+  registerListHooksTool,
+  registerUpdateHookTool,
+} from './hooks';
+// Images (extended)
+import {
+  registerDeleteImageTool,
+  registerGetInstallFirmwareStatusTool,
+  registerInstallFirmwareTool,
+  registerListImagesTool,
+} from './imagesExtra';
 import { registerInstallAppTool } from './installApp';
 import { registerInstallProfileTool } from './installProfile';
+// Instances (extended)
+import {
+  registerAttachInterfaceTool,
+  registerClearPanicsTool,
+  registerDetachInterfaceTool,
+  registerDownloadNetdumpPcapTool,
+  registerGetConsoleTool,
+  registerGetQuickConnectCommandTool,
+  registerMediaPlayTool,
+  registerMediaStopTool,
+  registerRestoreBackupTool,
+  registerSetDeviceStateTool,
+  registerStartNetdumpTool,
+  registerStopNetdumpTool,
+  registerUpgradeDeviceTool,
+} from './instancesExtra';
+// Interconnects
+import {
+  registerCreateInterconnectTool,
+  registerDeleteInterconnectTool,
+  registerGetInterconnectTool,
+  registerListInterconnectsTool,
+  registerPatchInterconnectTool,
+  registerUpdateInterconnectTool,
+} from './interconnects';
 import { registerKillAppTool } from './killApp';
 import { registerListAppsTool } from './listApps';
 import { registerListAssessmentsTool } from './listAssessments';
@@ -54,7 +115,27 @@ import { registerListTeamsTool } from './listTeams';
 // Admin
 import { registerListUsersTool } from './listUsers';
 import { registerLockDeviceTool } from './lockDevice';
+// MATRIX assessments (extended)
+import {
+  registerAddReportModificationTool,
+  registerDeleteAssessmentTool,
+  registerDeleteReportModificationTool,
+  registerGetAssessmentTool,
+  registerUpdateAssessmentTool,
+} from './matrixAssessments';
 import { registerPauseDeviceTool } from './pauseDevice';
+// Projects (keys, network, settings)
+import {
+  registerCreateProjectKeyTool,
+  registerDeleteProjectKeyTool,
+  registerGetProjectNetworkLogTool,
+  registerGetProjectNetworkStatusTool,
+  registerGetProjectTool,
+  registerListProjectKeysTool,
+  registerPatchProjectSettingsTool,
+} from './projectsExtra';
+// RAM dump
+import { registerClearRamDumpTool, registerPreauthorizeRamDumpTool, registerStartRamDumpTool } from './ramDump';
 import { registerRebootDeviceTool } from './rebootDevice';
 import { registerRenameSnapshotTool } from './renameSnapshot';
 import { registerRestoreSnapshotTool } from './restoreSnapshot';
@@ -65,6 +146,18 @@ import { registerSendInputTool } from './sendInput';
 import { registerSendMessageTool } from './sendMessage';
 import { registerSetGpioTool } from './setGpio';
 import { registerSetPeripheralsTool } from './setPeripherals';
+// Snapshots (extended: sharing + get/patch)
+import {
+  registerAcceptSharedSnapshotTool,
+  registerDeleteSnapshotByIdTool,
+  registerDeleteSnapshotPermissionsTool,
+  registerGetSharedSnapshotsTool,
+  registerGetSnapshotByIdTool,
+  registerGetSnapshotTool,
+  registerPatchSnapshotTool,
+  registerSetSnapshotPermissionsTool,
+  registerShareSnapshotTool,
+} from './snapshotsExtra';
 import { registerStartAssessmentMonitoringTool } from './startAssessmentMonitoring';
 import { registerStartDeviceTool } from './startDevice';
 import { registerStopAssessmentMonitoringTool } from './stopAssessmentMonitoring';
@@ -159,4 +252,83 @@ export {
   registerListTeamsTool,
   registerListRolesTool,
   registerAssignRoleTool,
+  // Hooks (hypervisor)
+  registerListHooksTool,
+  registerGetHookTool,
+  registerCreateHookTool,
+  registerUpdateHookTool,
+  registerDeleteHookTool,
+  registerExecuteHooksTool,
+  registerClearHooksTool,
+  // Interconnects
+  registerListInterconnectsTool,
+  registerGetInterconnectTool,
+  registerCreateInterconnectTool,
+  registerUpdateInterconnectTool,
+  registerPatchInterconnectTool,
+  registerDeleteInterconnectTool,
+  // RAM dump
+  registerStartRamDumpTool,
+  registerPreauthorizeRamDumpTool,
+  registerClearRamDumpTool,
+  // Agent: Frida
+  registerRunFridaTool,
+  registerListFridaProcessesTool,
+  registerKillFridaTool,
+  // Agent: Android containers
+  registerListContainersTool,
+  registerStartContainerTool,
+  registerStopContainerTool,
+  registerStartContainerAppTool,
+  registerStopContainerAppTool,
+  registerStartContainerAppMonitoredTool,
+  registerGetContainerHealthTool,
+  // Agent: system
+  registerShutdownDeviceTool,
+  registerSetDevicePropertiesTool,
+  registerGetNetworkTool,
+  registerInstallOpenGappsTool,
+  // MATRIX assessments (extended)
+  registerGetAssessmentTool,
+  registerUpdateAssessmentTool,
+  registerDeleteAssessmentTool,
+  registerAddReportModificationTool,
+  registerDeleteReportModificationTool,
+  // Instances (extended)
+  registerAttachInterfaceTool,
+  registerDetachInterfaceTool,
+  registerGetConsoleTool,
+  registerGetQuickConnectCommandTool,
+  registerSetDeviceStateTool,
+  registerUpgradeDeviceTool,
+  registerRestoreBackupTool,
+  registerStartNetdumpTool,
+  registerStopNetdumpTool,
+  registerDownloadNetdumpPcapTool,
+  registerClearPanicsTool,
+  registerMediaPlayTool,
+  registerMediaStopTool,
+  // Snapshots (extended)
+  registerGetSnapshotTool,
+  registerGetSnapshotByIdTool,
+  registerPatchSnapshotTool,
+  registerShareSnapshotTool,
+  registerSetSnapshotPermissionsTool,
+  registerDeleteSnapshotPermissionsTool,
+  registerAcceptSharedSnapshotTool,
+  registerGetSharedSnapshotsTool,
+  registerDeleteSnapshotByIdTool,
+  // Images (extended)
+  registerListImagesTool,
+  registerDeleteImageTool,
+  registerInstallFirmwareTool,
+  registerGetInstallFirmwareStatusTool,
+  // Projects (keys, network, settings)
+  registerGetProjectTool,
+  registerListProjectKeysTool,
+  registerCreateProjectKeyTool,
+  registerDeleteProjectKeyTool,
+  registerGetProjectNetworkLogTool,
+  registerGetProjectNetworkStatusTool,
+  registerPatchProjectSettingsTool,
 };

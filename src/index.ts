@@ -138,6 +138,96 @@ function createServer(): McpServer {
   tools.registerListRolesTool(server);
   tools.registerAssignRoleTool(server);
 
+  // Hypervisor hooks
+  tools.registerListHooksTool(server);
+  tools.registerGetHookTool(server);
+  tools.registerCreateHookTool(server);
+  tools.registerUpdateHookTool(server);
+  tools.registerDeleteHookTool(server);
+  tools.registerExecuteHooksTool(server);
+  tools.registerClearHooksTool(server);
+
+  // Interconnects
+  tools.registerListInterconnectsTool(server);
+  tools.registerGetInterconnectTool(server);
+  tools.registerCreateInterconnectTool(server);
+  tools.registerUpdateInterconnectTool(server);
+  tools.registerPatchInterconnectTool(server);
+  tools.registerDeleteInterconnectTool(server);
+
+  // RAM dump
+  tools.registerStartRamDumpTool(server);
+  tools.registerPreauthorizeRamDumpTool(server);
+  tools.registerClearRamDumpTool(server);
+
+  // Frida (dynamic instrumentation)
+  tools.registerRunFridaTool(server);
+  tools.registerListFridaProcessesTool(server);
+  tools.registerKillFridaTool(server);
+
+  // Android containers
+  tools.registerListContainersTool(server);
+  tools.registerStartContainerTool(server);
+  tools.registerStopContainerTool(server);
+  tools.registerStartContainerAppTool(server);
+  tools.registerStopContainerAppTool(server);
+  tools.registerStartContainerAppMonitoredTool(server);
+  tools.registerGetContainerHealthTool(server);
+
+  // Agent system (extended)
+  tools.registerShutdownDeviceTool(server);
+  tools.registerSetDevicePropertiesTool(server);
+  tools.registerGetNetworkTool(server);
+  tools.registerInstallOpenGappsTool(server);
+
+  // MATRIX assessments (extended)
+  tools.registerGetAssessmentTool(server);
+  tools.registerUpdateAssessmentTool(server);
+  tools.registerDeleteAssessmentTool(server);
+  tools.registerAddReportModificationTool(server);
+  tools.registerDeleteReportModificationTool(server);
+
+  // Instances (extended: interfaces, console, state, netdump, media)
+  tools.registerAttachInterfaceTool(server);
+  tools.registerDetachInterfaceTool(server);
+  tools.registerGetConsoleTool(server);
+  tools.registerGetQuickConnectCommandTool(server);
+  tools.registerSetDeviceStateTool(server);
+  tools.registerUpgradeDeviceTool(server);
+  tools.registerRestoreBackupTool(server);
+  tools.registerStartNetdumpTool(server);
+  tools.registerStopNetdumpTool(server);
+  tools.registerDownloadNetdumpPcapTool(server);
+  tools.registerClearPanicsTool(server);
+  tools.registerMediaPlayTool(server);
+  tools.registerMediaStopTool(server);
+
+  // Snapshots (extended: get/patch + sharing)
+  tools.registerGetSnapshotTool(server);
+  tools.registerGetSnapshotByIdTool(server);
+  tools.registerPatchSnapshotTool(server);
+  tools.registerShareSnapshotTool(server);
+  tools.registerSetSnapshotPermissionsTool(server);
+  tools.registerDeleteSnapshotPermissionsTool(server);
+  tools.registerAcceptSharedSnapshotTool(server);
+  tools.registerGetSharedSnapshotsTool(server);
+  tools.registerDeleteSnapshotByIdTool(server);
+
+  // Images (extended)
+  tools.registerListImagesTool(server);
+  tools.registerDeleteImageTool(server);
+  tools.registerInstallFirmwareTool(server);
+  tools.registerGetInstallFirmwareStatusTool(server);
+
+  // Projects (extended: keys, network, settings)
+  tools.registerGetProjectTool(server);
+  tools.registerListProjectKeysTool(server);
+  tools.registerCreateProjectKeyTool(server);
+  tools.registerDeleteProjectKeyTool(server);
+  tools.registerGetProjectNetworkLogTool(server);
+  tools.registerGetProjectNetworkStatusTool(server);
+  tools.registerPatchProjectSettingsTool(server);
+
   return server;
 }
 

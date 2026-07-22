@@ -50,6 +50,18 @@ import { registerListSupportedFirmwaresTool } from './listSupported';
 import { registerSetGpioTool } from './setGpio';
 import { registerStartDeviceTool } from './startDevice';
 import { registerUploadFileTool } from './uploadFile';
+// New-tool coverage (one representative per area added in the v3 SDK migration)
+import { registerStartContainerAppTool } from './agentContainers';
+import { registerRunFridaTool } from './agentFrida';
+import { registerShutdownDeviceTool } from './agentSystem';
+import { registerCreateHookTool } from './hooks';
+import { registerDeleteImageTool } from './imagesExtra';
+import { registerAttachInterfaceTool } from './instancesExtra';
+import { registerCreateInterconnectTool } from './interconnects';
+import { registerGetAssessmentTool } from './matrixAssessments';
+import { registerCreateProjectKeyTool } from './projectsExtra';
+import { registerStartRamDumpTool } from './ramDump';
+import { registerShareSnapshotTool } from './snapshotsExtra';
 
 beforeEach(() => {
   registered.clear();
@@ -143,6 +155,106 @@ const cases: Case[] = [
     expectedMethod: 'client.instances.setGpios',
     expectedParams: { instanceId: 'i-7', led: { bitCount: 1, banks: [[1]] } },
     resolves: { led: { bitCount: 1, banks: [[1]] } },
+  },
+  {
+    register: registerCreateHookTool,
+    tool: 'create-hook',
+    args: { instanceId: 'i-h', label: 'l', address: '0x1000', patch: 'AAAA', patchType: 'csmfcc' },
+    expectedMethod: 'client.hooks.create',
+    expectedParams: { instanceId: 'i-h', label: 'l', address: '0x1000', patch: 'AAAA', patchType: 'csmfcc' },
+    resolves: { id: 'hook-1' },
+  },
+  {
+    register: registerCreateInterconnectTool,
+    tool: 'create-interconnect',
+    args: {
+      name: 'ic',
+      protocol: 'ethernet',
+      project: 'p-1',
+      type: 'hub',
+      interfaces: [{ deviceId: 'd-1', interfaceId: 'if-1' }],
+    },
+    expectedMethod: 'client.interconnects.create',
+    expectedParams: {
+      name: 'ic',
+      protocol: 'ethernet',
+      project: 'p-1',
+      type: 'hub',
+      interfaces: [{ deviceId: 'd-1', interfaceId: 'if-1' }],
+    },
+    resolves: { id: 'ic-1' },
+  },
+  {
+    register: registerStartRamDumpTool,
+    tool: 'start-ram-dump',
+    args: { instanceId: 'i-r' },
+    expectedMethod: 'client.ramDump.start',
+    expectedParams: { instanceId: 'i-r' },
+    resolves: { id: 'rd-1' },
+  },
+  {
+    register: registerRunFridaTool,
+    tool: 'run-frida',
+    args: { instanceId: 'i-f', targetPid: '123', targetName: 'proc' },
+    expectedMethod: 'client.agent.frida.run',
+    expectedParams: { instanceId: 'i-f', targetPid: '123', targetName: 'proc' },
+    resolves: { ok: true },
+  },
+  {
+    register: registerStartContainerAppTool,
+    tool: 'start-container-app',
+    args: { instanceId: 'i-c', containerId: '1', packageName: 'com.example', activityName: '.Main' },
+    expectedMethod: 'client.agent.containers.startApp',
+    expectedParams: { instanceId: 'i-c', containerId: '1', packageName: 'com.example', activityName: '.Main' },
+    resolves: undefined,
+  },
+  {
+    register: registerShutdownDeviceTool,
+    tool: 'shutdown-device',
+    args: { instanceId: 'i-s' },
+    expectedMethod: 'client.agent.system.shutdown',
+    expectedParams: { instanceId: 'i-s' },
+    resolves: undefined,
+  },
+  {
+    register: registerGetAssessmentTool,
+    tool: 'get-assessment',
+    args: { instanceId: 'i-a', assessmentId: 'a-1' },
+    expectedMethod: 'client.matrix.assessments.get',
+    expectedParams: { instanceId: 'i-a', assessmentId: 'a-1' },
+    resolves: { id: 'a-1', status: 'new' },
+  },
+  {
+    register: registerAttachInterfaceTool,
+    tool: 'attach-interface',
+    args: { instanceId: 'i-n', interfaceId: 'if-1', interconnectId: 'ic-1' },
+    expectedMethod: 'client.instances.attachInterface',
+    expectedParams: { instanceId: 'i-n', interfaceId: 'if-1', interconnectId: 'ic-1' },
+    resolves: { ok: true },
+  },
+  {
+    register: registerShareSnapshotTool,
+    tool: 'share-snapshot',
+    args: { snapshotId: 's-1', sharingType: 'publicLink' },
+    expectedMethod: 'client.snapshots.share',
+    expectedParams: { snapshotId: 's-1', sharingType: 'publicLink' },
+    resolves: { sharingType: 'publicLink' },
+  },
+  {
+    register: registerDeleteImageTool,
+    tool: 'delete-image',
+    args: { imageId: 'img-1' },
+    expectedMethod: 'client.images.delete',
+    expectedParams: { imageId: 'img-1' },
+    resolves: undefined,
+  },
+  {
+    register: registerCreateProjectKeyTool,
+    tool: 'create-project-key',
+    args: { projectId: 'p-1', kind: 'ssh', key: 'ssh-ed25519 AAAA' },
+    expectedMethod: 'client.projects.keys.create',
+    expectedParams: { projectId: 'p-1', kind: 'ssh', key: 'ssh-ed25519 AAAA' },
+    resolves: { id: 'k-1' },
   },
 ];
 
