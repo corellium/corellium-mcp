@@ -54,7 +54,7 @@
     "vitest": "^4.1.10"
   },
   "dependencies": {
-    "@corellium/sdk": "1.0.0-dev.195",
+    "@corellium/sdk": "1.0.0-dev.197",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "express": "^5.2.1",
     "undici": "^7.28.0",
