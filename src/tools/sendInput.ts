@@ -9,7 +9,22 @@ export function registerSendInputTool(server: McpServer) {
     'send-input',
     {
       title: 'Send Input',
-      description: 'Send input events to a device (touch, keyboard, or button events).',
+      description: `Send input events to a device (touch, keyboard, or button events).
+
+      # Agent Notes
+      - Coordinates in 'position' are NORMALIZED to 0..1 relative to the screen, not
+        pixels, so a script survives a resolution change but not a layout change.
+      - Events are applied in order and consume real time: 'wait' delays before an event
+        and 'duration' holds it. Budget at least the sum of all waits and durations before
+        expecting the sequence to have finished, and size any client timeout accordingly.
+      - A tap is a press and a release: emit an event with buttons ["finger"] and a
+        position, then an event with buttons [] at the same position. A single press with
+        no release leaves the finger down.
+      - Requires the in-guest agent; see 'get-app-install-status' for readiness.
+      - This is how a MATRIX assessment gets findings. Between 'start-assessment-monitoring'
+        and 'stop-assessment-monitoring', drive the flows you want assessed (log in,
+        navigate, submit). Monitoring an idle app yields an empty report.
+      `,
       inputSchema: {
         instanceId: z.string().describe('The instance ID of the device to send input to.'),
         events: z

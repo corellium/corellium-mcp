@@ -12,6 +12,18 @@ export function registerStartAssessmentMonitoringTool(server: McpServer) {
       Start monitoring an assessment.
       The assessment must be created before monitoring can be started.
       The assessment ID is the ID of the assessment to monitor. You can find the assessment ID by calling the 'list-assessments' tool.
+
+      # Agent Notes
+      - This call returning successfully does not mean monitoring started. It is
+        asynchronous: poll 'list-assessments' (or get the assessment) and watch 'status'
+        move from "startingMonitoring" to "monitoring". A status of "failed" here usually
+        means the device could not be instrumented, most often because it is not rooted or
+        has fewer than 4 cores. Both are fixed at device-creation time and cannot be
+        changed on an existing device.
+      - Once status is "monitoring", exercise the app with 'send-input'. MATRIX reports
+        only what the app actually does, so monitoring an idle app produces an empty
+        report. This is the most common cause of a successful-but-useless assessment.
+      - Then call 'stop-assessment-monitoring' before 'run-matrix-test'.
       `,
       inputSchema: {
         instanceId: z.string().describe('The instance ID of the device to assess. Must be a valid instance ID.'),

@@ -14,31 +14,36 @@ export function getMatrixAssessmentPromptSequence() {
       tool: 'list-devices',
       prompt: 'List all available devices to find the instance ID for the device you want to assess.',
       parameters: {},
-      notes: 'If no device exists, use the create-device tool.',
+      notes:
+        'If no device exists, use the create-device tool. For a MATRIX assessment the device must be ROOTED and have at least 4 cores, and neither can be changed after creation: call list-supported-firmwares and pick an entry with rooted: true (on Android that is the "<rev> userdebug" build, not "<rev> user"), pass its osbuild to create-device, and pass cores: 4 and ram: 4096. An unrooted or under-provisioned device installs the app fine and then fails once monitoring starts, with no error text naming the cause.',
     },
     {
       tool: 'get-device-status',
       prompt: 'Check if the device is running. If not, start the device.',
       parameters: { instanceId: '<device-instance-id>' },
-      notes: 'You must have a running device before proceeding.',
+      notes:
+        'You must have a running device before proceeding. Note that this tool returns a bare status string (e.g. "on"), and "on" does NOT mean the in-guest agent is ready: agent-backed calls in that window fail with 500/502/503/504. Use get-app-install-status as the real readiness gate (next steps) and retry those statuses rather than treating them as failures.',
     },
     {
       tool: 'unlock-device',
       prompt: 'Unlock the device if it is not already unlocked.',
       parameters: { instanceId: '<device-instance-id>' },
-      notes: 'Device must be unlocked before creating an assessment.',
+      notes:
+        'iOS only in practice. On Android this returns an "unimplemented type/operation" error, which is expected and not a failure of your flow: continue to the next step. Do not retry it and do not abort the assessment because of it.',
     },
     {
       tool: 'get-app-install-status',
-      prompt: 'Check if the app subsystem is ready to upload and install apps.',
+      prompt: 'Poll until the app subsystem is ready to upload and install apps.',
       parameters: { instanceId: '<device-instance-id>' },
-      notes: 'App subsystem must be ready before uploading or installing an app.',
+      notes:
+        'This is the real readiness gate, and on a freshly created device it can take several minutes after the device reports "on". Poll it (e.g. every 15s for up to 5 minutes) and treat 500/502/503/504 as "not ready yet". Every agent-backed step below (upload-file, install-app, run-app, send-input) fails until this succeeds.',
     },
     {
       tool: 'upload-file',
       prompt: 'Upload the app (IPA or APK) to the device.',
       parameters: { instanceId: '<device-instance-id>', devicePath: '<path-on-device>', localPath: '<local-app-path>' },
-      notes: 'The device must be running and app subsystem ready.',
+      notes:
+        'The device must be running and the app subsystem ready. Pick devicePath by platform: on Android use /data/local/tmp/<name>.apk, because /tmp is not writable in the Android guest and an upload there fails with an ofstream/failbit error. On iOS use /tmp/<name>.ipa. Allow a generous timeout: a 20+ MB app can take minutes, and a short client timeout aborts a transfer that was succeeding.',
     },
     {
       tool: 'install-app',
@@ -50,7 +55,15 @@ export function getMatrixAssessmentPromptSequence() {
       tool: 'list-apps',
       prompt: 'List all apps on the device to retrieve the bundle ID of the installed app.',
       parameters: { instanceId: '<device-instance-id>' },
-      notes: 'You need the bundle ID for the assessment.',
+      notes:
+        'You need the bundle ID for the assessment. The response is { success: true, apps: [ { bundleId, ... } ] } — read apps[].bundleId (camelCase "Id"). Use this to confirm the install actually landed: install-app can return success while the app is not yet listed, so poll here until the bundle ID appears before creating the assessment.',
+    },
+    {
+      tool: 'run-app',
+      prompt: 'Launch the app on the device so it is running before the assessment is created.',
+      parameters: { instanceId: '<device-instance-id>', bundleId: '<app-bundle-id>' },
+      notes:
+        'Required, not optional. MATRIX instruments a running process: if the app is not launched, monitoring has nothing to attach to. Give the app a few seconds to come up before continuing.',
     },
     {
       tool: 'create-image',
@@ -86,6 +99,13 @@ export function getMatrixAssessmentPromptSequence() {
       prompt: 'Start monitoring the assessment.',
       parameters: { instanceId: '<device-instance-id>', assessmentId: '<assessment-id>' },
       notes: 'Assessment must be created before monitoring.',
+    },
+    {
+      tool: 'send-input',
+      prompt: 'Drive the app while monitoring is active: tap, swipe, and type through the flows you want assessed.',
+      parameters: { instanceId: '<device-instance-id>', events: '<array-of-input-events>' },
+      notes:
+        'This is the step that produces the assessment findings, and skipping it is the most common reason a report comes back empty. MATRIX only observes what the app actually does, so between start- and stop-assessment-monitoring you must exercise it (log in, navigate, submit a form). An idle app yields an idle report. Allow real time to pass: the events have their own durations and waits, so the elapsed wall-clock time is at least their sum.',
     },
     {
       tool: 'stop-assessment-monitoring',

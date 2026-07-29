@@ -8,7 +8,16 @@ export function registerGetDeviceStatusTool(server: McpServer) {
     'get-device-status',
     {
       title: 'Get Device Status',
-      description: 'Get the status of the device.',
+      description: `Get the status of the device.
+
+      # Agent Notes
+      - Returns a bare status string (e.g. "on", "off", "creating"), not an object.
+      - "on" means the VM is running. It does NOT mean the in-guest agent is accepting
+        traffic, which can lag by minutes on a freshly created device. Agent-backed tools
+        (upload-file, install-app, run-app, send-input, unlock-device) fail with
+        500/502/503/504 during that window. Poll 'get-app-install-status' as the readiness
+        gate, and retry those statuses instead of treating them as the call failing.
+      `,
       inputSchema: {
         instanceId: z
           .string()

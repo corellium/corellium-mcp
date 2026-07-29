@@ -83,7 +83,19 @@ export function registerListSupportedFirmwaresTool(server: McpServer) {
         - filename: The filename of the firmware
         - url: The url of the firmware
         - releasedate: The releasedate of the firmware
-        - rooted: The rooted of the firmware
+        - rooted: Whether a device created from this firmware is rooted. On Android this
+          distinguishes the two builds each version publishes: "<rev> userdebug" is rooted,
+          "<rev> user" is not. Null on iOS, where rooting is not a property of the firmware
+          choice.
+
+        # Agent Notes
+        - Pass the 'osbuild' of your chosen entry to 'create-device'. If you skip it, the
+          server picks a default build for the OS, and that default is not guaranteed to be
+          the rooted one.
+        - A MATRIX assessment requires a rooted device. Filter for rooted: true before
+          creating a device you intend to assess. Rooting is a property of the firmware
+          build chosen at create time and cannot be added to a device afterwards, so
+          picking the wrong build means recreating the device.
       `,
       inputSchema: {
         device: z.string().describe('Device flavor (e.g. "ranchu", "iphone17a") or model (e.g. "iPhone18,4").'),
@@ -161,6 +173,30 @@ function mapFirmwaresForDevice(device: Model, firmwares: ModelFirmware[]) {
     filename: firmware.filename,
     url: firmware.url,
     releasedate: firmware.releaseDate,
-    rooted: null,
+    rooted: isRootedFirmware(device, firmware),
   }));
+}
+
+/*
+ * Whether a device built from this firmware is rooted.
+ *
+ * The API does report this (`rooted` on /v1/supported firmwares), but the v3 schema omits
+ * the field, so the generated ModelFirmware type has no `rooted` and it is dropped before
+ * it reaches us. It is derived here rather than left null because it is the only signal
+ * that distinguishes the two builds each Android version publishes, and a caller choosing
+ * blind gets an unrooted device on which MATRIX cannot run. Reading it off the type would
+ * be preferable; add it to the schema and this helper goes away.
+ *
+ * Android publishes "<rev> user" and "<rev> userdebug" per version; userdebug is the
+ * rooted one, and the suffix appears in both the build id and the image filename.
+ *
+ * Returns null for iOS rather than false, matching what the API reports: iOS images carry
+ * no rooting marker, and jailbreak state there is not a property of the firmware choice.
+ * Reporting false would assert "this build is not rooted", which is a different and
+ * unsupported claim from "rooting does not apply here". Verified against /v1/supported:
+ * all 20 ranchu entries agree with the API's own `rooted` value.
+ */
+function isRootedFirmware(device: Model, firmware: ModelFirmware): boolean | null {
+  if (device.type !== 'android') return null;
+  return /userdebug/i.test(`${firmware.buildId ?? ''} ${firmware.filename ?? ''}`);
 }

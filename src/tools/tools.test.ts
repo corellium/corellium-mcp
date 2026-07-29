@@ -356,6 +356,46 @@ describe('list-supported-firmwares device resolution', () => {
     expect(getSoftwareCall?.[1]).toEqual({ model: 'ranchu' });
   });
 
+  it('reports rooted per Android build so a MATRIX-capable firmware can be chosen', async () => {
+    // The API reports `rooted` on /v1/supported, but the v3 schema omits it, so the
+    // generated ModelFirmware type drops it and the tool used to return a hardcoded null
+    // for every entry. That hid the only signal distinguishing the two builds each Android
+    // version publishes, and a caller choosing blind gets an unrooted device on which a
+    // MATRIX assessment fails after monitoring starts, with nothing naming the cause.
+    sdkCall.mockResolvedValueOnce([{ flavor: 'google-pixel-3', model: 'ranchu', type: 'android' }]);
+    sdkCall.mockResolvedValueOnce([
+      { version: '10.0.0', buildId: 'r47 user', filename: 'ranchu-10.0.0-r47-user.coreimg' },
+      { version: '10.0.0', buildId: 'r47 userdebug', filename: 'ranchu-10.0.0-r47-userdebug.coreimg' },
+    ]);
+
+    registerListSupportedFirmwaresTool(fakeServer);
+    const handler = registered.get('list-supported-firmwares');
+    if (!handler) throw new Error('Missing list-supported-firmwares handler');
+    // A flavor distinct from the other tests': responses are cached per tenant+device.
+    const result = await handler({ device: 'google-pixel-3' }, {});
+
+    const firmwares = JSON.parse(result.content[0].text ?? '');
+    expect(firmwares.map((f: { osbuild: string; rooted: boolean | null }) => [f.osbuild, f.rooted])).toEqual([
+      ['r47 user', false],
+      ['r47 userdebug', true],
+    ]);
+  });
+
+  it('reports rooted as null on iOS rather than asserting false', async () => {
+    // Matches what the API returns for iOS. `false` would claim "this build is not
+    // rooted", a different and unsupported claim from "rooting does not apply here".
+    sdkCall.mockResolvedValueOnce([{ flavor: 'iphone12', model: 'iPhone13,2', type: 'ios' }]);
+    sdkCall.mockResolvedValueOnce([{ version: '18.0', buildId: '22A3354', filename: 'iPhone13,2_18.0.ipsw' }]);
+
+    registerListSupportedFirmwaresTool(fakeServer);
+    const handler = registered.get('list-supported-firmwares');
+    if (!handler) throw new Error('Missing list-supported-firmwares handler');
+    const result = await handler({ device: 'iphone12' }, {});
+
+    const firmwares = JSON.parse(result.content[0].text ?? '');
+    expect(firmwares[0].rooted).toBeNull();
+  });
+
   it('returns iOS firmwares without a hardcoded build-id allowlist', async () => {
     sdkCall.mockResolvedValueOnce([{ flavor: 'iphone17a', model: 'iPhone18,4', type: 'ios' }]);
     sdkCall.mockResolvedValueOnce([

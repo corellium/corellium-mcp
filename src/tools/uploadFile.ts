@@ -19,6 +19,17 @@ export function registerUploadFileTool(server: McpServer) {
       You can get the device status by calling the 'get-device-status' tool.
       The app subsystem must be ready before a file can be uploaded.
       You can check if the app subsystem is ready by calling the 'get-app-install-status' tool.
+
+      # Agent Notes
+      - Choose devicePath by platform. On Android use /data/local/tmp/<name>.apk: /tmp is
+        NOT writable in the Android guest, and uploading there fails with an
+        ofstream/failbit error that reads like a transport problem rather than a bad path.
+        On iOS use /tmp/<name>.ipa.
+      - Allow a generous timeout. A 20+ MB app can take minutes; a short client timeout
+        aborts a transfer that was progressing normally and the retry starts over.
+      - "Running" is not the same as "agent ready" — a device can report "on" minutes
+        before this tool will succeed. Poll 'get-app-install-status' first and retry
+        500/502/503/504 rather than failing.
       `,
       inputSchema: {
         instanceId: z

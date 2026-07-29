@@ -8,7 +8,14 @@ export function registerRunAppTool(server: McpServer) {
     'run-app',
     {
       title: 'Run App',
-      description: 'Launch an app on a device by its bundle ID.',
+      description: `Launch an app on a device by its bundle ID.
+
+      # Agent Notes
+      - Required before creating a MATRIX assessment. MATRIX instruments a running
+        process, so an app that was installed but never launched gives monitoring nothing
+        to attach to. Allow a few seconds after launch before continuing.
+      - Requires the in-guest agent; see 'get-app-install-status' for readiness.
+      `,
       inputSchema: {
         instanceId: z.string().describe('The instance ID of the device to run the app on.'),
         bundleId: z.string().describe('The bundle ID of the app to run (e.g. com.example.app).'),

@@ -12,6 +12,17 @@ export function registerCreateAssessmentTool(server: McpServer) {
       Create a new assessment (a MATRIX report). A device must be created before an assessment can be created.
 
       # Agent Notes
+      - The device must be ROOTED. MATRIX instruments the app under assessment, which
+        requires root. On Android, rooting is fixed at device-creation time by the firmware
+        build: "<rev> userdebug" is rooted, "<rev> user" is not. It cannot be added later,
+        and 'patches' does not grant it on Android. If the device is not rooted, this call
+        and 'start-assessment-monitoring' can both appear to succeed and the assessment
+        then transitions to "failed" seconds later with no error text explaining why.
+        Check rooted: true in 'list-supported-firmwares' when creating the device.
+      - The device must have at least 4 cores and adequate memory (4096 MB pairs with 4
+        cores). This is above the default for common Android flavors, so cores must be
+        requested explicitly at creation time via 'create-device'.
+      - The app must be installed AND launched ('run-app') before creating the assessment.
       - The device must be in a running state and unlocked before an assessment can be created.
       - You can get the device status by calling the 'get-device-status' tool.
       - You can unlock the device by calling the 'unlock-device' tool.
