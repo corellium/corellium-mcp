@@ -50,3 +50,7 @@ coverage/
 # Temporary folders
 tmp/
 temp/
+
+# Local agent harness and settings. Never committed: these scripts carry a tenant
+# hostname and a path to an API token file, and this repository is public-ready.
+.claude/

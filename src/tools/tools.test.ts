@@ -36,32 +36,33 @@ vi.mock('../utils/getClientFromExtra', () => ({
   isHttpRequest: () => httpMode,
 }));
 
+// New-tool coverage (one representative per area added in the v3 SDK migration)
+import { registerStartContainerAppTool } from './agentContainers';
+import { registerRunFridaTool } from './agentFrida';
+import { registerShutdownDeviceTool } from './agentSystem';
 import { registerCreateAssessmentTool } from './createAssessment';
+import { registerCreateDeviceTool } from './createDevice';
 import { registerDeleteDeviceTool } from './deleteDevice';
 import { registerDeleteSnapshotTool } from './deleteSnapshot';
 import { registerDownloadPcapTool } from './downloadPcap';
 import { registerGetDeviceTool } from './getDevice';
+import { registerCreateHookTool } from './hooks';
+import { registerDeleteImageTool } from './imagesExtra';
 import { registerInstallProfileTool } from './installProfile';
+import { registerAttachInterfaceTool } from './instancesExtra';
+import { registerCreateInterconnectTool } from './interconnects';
 import { registerListAssessmentsTool } from './listAssessments';
 import { registerListDevicesTool } from './listDevices';
 import { registerListProjectsTool } from './listProjects';
 import { registerListSnapshotsTool } from './listSnapshots';
 import { registerListSupportedFirmwaresTool } from './listSupported';
-import { registerSetGpioTool } from './setGpio';
-import { registerStartDeviceTool } from './startDevice';
-import { registerUploadFileTool } from './uploadFile';
-// New-tool coverage (one representative per area added in the v3 SDK migration)
-import { registerStartContainerAppTool } from './agentContainers';
-import { registerRunFridaTool } from './agentFrida';
-import { registerShutdownDeviceTool } from './agentSystem';
-import { registerCreateHookTool } from './hooks';
-import { registerDeleteImageTool } from './imagesExtra';
-import { registerAttachInterfaceTool } from './instancesExtra';
-import { registerCreateInterconnectTool } from './interconnects';
 import { registerGetAssessmentTool } from './matrixAssessments';
 import { registerCreateProjectKeyTool } from './projectsExtra';
 import { registerStartRamDumpTool } from './ramDump';
+import { registerSetGpioTool } from './setGpio';
 import { registerShareSnapshotTool } from './snapshotsExtra';
+import { registerStartDeviceTool } from './startDevice';
+import { registerUploadFileTool } from './uploadFile';
 
 beforeEach(() => {
   registered.clear();
@@ -434,5 +435,65 @@ describe('filesystem tools gated in HTTP mode', () => {
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain('stdio');
     expect(sdkCall).not.toHaveBeenCalled();
+  });
+});
+
+describe('create-device rooting and dynamic-hardware fields', () => {
+  // `patches` and `bootOptions.cores`/`ram` are honored by POST /v3/instances but absent
+  // from the v3 schema, so the generated SDK type does not admit them and they are
+  // attached explicitly. Proven necessary by A/B on a live tenant, read from MAST's own
+  // stack trace: a "userdebug" osbuild with NO patches failed the root check at
+  // mast.mjs:197 ("Device is non-rooted"); adding "jailbroken" passed it and execution
+  // reached mast.mjs:205. These assertions exist so a type-driven cleanup cannot quietly
+  // drop them again.
+  it('sends patches space-delimited and folds cores/ram into bootOptions', async () => {
+    sdkCall.mockResolvedValueOnce({ id: 'i1', state: 'creating' });
+
+    registerCreateDeviceTool(fakeServer);
+    const handler = registered.get('create-device');
+    expect(handler).toBeDefined();
+    if (!handler) throw new Error('Missing create-device handler');
+    const result = await handler(
+      {
+        project: 'p1',
+        name: 'crr-test',
+        flavor: 'ranchu',
+        os: '11.0.0',
+        osbuild: 'r25 userdebug',
+        patches: ['jailbroken'],
+        cores: 4,
+        ram: 4096,
+      },
+      {},
+    );
+
+    expect(result.isError).toBeUndefined();
+    const createCall = sdkCall.mock.calls.find(([m]) => m === 'client.instances.create');
+    expect(createCall?.[1]).toEqual({
+      project: 'p1',
+      name: 'crr-test',
+      flavor: 'ranchu',
+      os: '11.0.0',
+      osBuild: 'r25 userdebug',
+      // A string, not the array the v3 schema declares: the coordinator parses it with
+      // split(' '), so an array yields a device with no patches.
+      patches: 'jailbroken',
+      bootOptions: { cores: 4, ram: 4096 },
+    });
+  });
+
+  it('omits patches and bootOptions entirely when not requested', async () => {
+    sdkCall.mockResolvedValueOnce({ id: 'i2', state: 'creating' });
+
+    registerCreateDeviceTool(fakeServer);
+    const handler = registered.get('create-device');
+    if (!handler) throw new Error('Missing create-device handler');
+    await handler({ project: 'p1', name: 'plain', flavor: 'ranchu', os: '11.0.0', patches: [] }, {});
+
+    const createCall = sdkCall.mock.calls.find(([m]) => m === 'client.instances.create');
+    // Absent, not an empty value: an explicit undefined or "" would serialize and could
+    // override a server-side default.
+    expect(createCall?.[1]).not.toHaveProperty('patches');
+    expect(createCall?.[1]).not.toHaveProperty('bootOptions');
   });
 });

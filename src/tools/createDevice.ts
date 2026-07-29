@@ -19,24 +19,24 @@ export function registerCreateDeviceTool(server: McpServer) {
         in that window fail with 500/502/503/504. Treat those statuses as "not ready yet"
         and retry; do not treat them as the operation failing.
       - Choosing 'osbuild' is a real decision on Android, not a formality. Each Android
-        version publishes two builds: "<rev> user" (not rooted) and "<rev> userdebug"
-        (rooted). 'list-supported-firmwares' reports this as a "rooted" boolean per entry.
-        A MATRIX assessment needs a ROOTED device, so pick a "userdebug" build for any
-        device you intend to assess. An unrooted device provisions, boots, and installs
-        apps normally, then the assessment fails shortly after monitoring starts with no
-        error text pointing at the firmware — so this cannot be diagnosed after the fact.
-      - 'patches' is iOS-only terminology (e.g. "jailbroken"). Sending it on an Android
-        create is accepted and silently ignored: the device still comes up on whatever
-        'osbuild' selected. Do not use it to try to root an Android device.
+        version publishes "<rev> user" and "<rev> userdebug", and
+        'list-supported-firmwares' reports which is rootable as a "rooted" boolean per
+        entry. Pick a "userdebug" entry for any device you intend to assess.
+      - Rooting takes BOTH: a "userdebug" 'osbuild' AND 'patches: ["jailbroken"]'. Despite
+        the iOS-sounding name, 'jailbroken' is what MATRIX's root check reads on Android
+        too, and it is persisted (the instance reports it back). Either one alone yields a
+        device MATRIX refuses at 'create-assessment' with an opaque HTTP 500 whose
+        server-side cause is "Device is non-rooted". Verified by A/B on one tenant: the
+        userdebug build with no patches failed the root check; adding 'jailbroken' passed
+        it. A top-level 'rooted' on create is accepted but NOT persisted, so it is not a
+        substitute.
       - 'cores' and 'ram' are only honored on flavors with dynamic hardware, and only
         within the flavor's own min/max; otherwise the flavor default applies. MATRIX
         needs at least 4 cores, which is above the default for common Android flavors, so
         request cores explicitly for an assessment target.
       `,
       inputSchema: {
-        project: z
-          .string()
-          .describe("The project to create the device in. Get project IDs from 'list-projects'."),
+        project: z.string().describe("The project to create the device in. Get project IDs from 'list-projects'."),
         name: z.string().describe('A name for the device. Use something you can find again.'),
         flavor: z.string().describe("The device flavor, from 'list-supported-devices' (e.g. ranchu, iphone12)."),
         os: z.string().describe("The OS version, from 'list-supported-devices' (e.g. 9.0.0)."),
@@ -44,13 +44,19 @@ export function registerCreateDeviceTool(server: McpServer) {
           .string()
           .optional()
           .describe(
-            'The OS build, from \'list-supported-firmwares\'. Optional; the default build for the OS is used when omitted. On Android this selects rooting: a "userdebug" build is rooted, a "user" build is not. MATRIX requires a rooted build.',
+            'The OS build, from \'list-supported-firmwares\'. Optional; the default build for the OS is used when omitted. On Android this selects the image: a "userdebug" build can be rooted, a "user" build cannot. Necessary but NOT sufficient for MATRIX — pair it with patches: ["jailbroken"].',
           ),
         origFwPackageUrl: z
           .string()
           .optional()
           .describe(
             "The firmware package URL, from 'list-supported-firmwares'. Optional; omit to let the server resolve it from flavor/os/osbuild.",
+          ),
+        patches: z
+          .array(z.string())
+          .optional()
+          .describe(
+            'Patches to apply, e.g. ["jailbroken"]. Required for a MATRIX target, on Android as well as iOS: MATRIX\'s root check reads this, and a "userdebug" osbuild alone does not satisfy it. Omitting it makes create-assessment fail with an opaque HTTP 500 ("Device is non-rooted" server-side).',
           ),
         cores: z
           .number()
@@ -82,6 +88,7 @@ export function registerCreateDeviceTool(server: McpServer) {
         os,
         osbuild,
         origFwPackageUrl,
+        patches,
         cores,
         ram,
       }: {
@@ -91,6 +98,7 @@ export function registerCreateDeviceTool(server: McpServer) {
         os: string;
         osbuild?: string;
         origFwPackageUrl?: string;
+        patches?: string[];
         cores?: number;
         ram?: number;
       },
@@ -115,6 +123,13 @@ export function registerCreateDeviceTool(server: McpServer) {
           os,
           ...(osbuild === undefined ? {} : { osBuild: osbuild }),
           ...(origFwPackageUrl === undefined ? {} : { fwPackage: origFwPackageUrl }),
+          /*
+           * Space-delimited string, not the array the v3 schema declares: the coordinator
+           * stores it as one and parses it with `metadata.patches.split(' ')`. Sending an
+           * array is accepted and produces a device with no patches, which is the silent
+           * path to "Device is non-rooted".
+           */
+          ...(patches === undefined || patches.length === 0 ? {} : { patches: patches.join(' ') }),
           ...(bootOptions === undefined ? {} : { bootOptions }),
         } as Parameters<typeof client.instances.create>[0]);
         return toolSuccess(instance);
