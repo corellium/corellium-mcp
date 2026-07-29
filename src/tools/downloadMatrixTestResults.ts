@@ -37,6 +37,19 @@ export function registerDownloadMatrixTestResultsTool(server: McpServer) {
           assessmentId,
           format: V3DownloadReportFormatEnum.Json,
         });
+        /*
+         * `downloadReport` is declared `Promise<string>` but returns a parsed object for
+         * format: Json. The generated client picks JSONApiResponse whenever the server
+         * answers with content-type: application/json, so `.value()` has already parsed
+         * it; the declared type is wrong rather than the runtime being surprising.
+         *
+         * Serialize before writing. Passing the object straight to writeFileSync throws
+         * `The "data" argument must be of type string or an instance of Buffer,
+         * TypedArray, or DataView. Received an instance of Object`, which failed the last
+         * step of an otherwise complete MATRIX assessment — the whole run wasted on the
+         * download.
+         */
+        const reportText = typeof report === 'string' ? report : JSON.stringify(report);
         // The report is always returned in the tool result. Also cache it to the
         // server's local results dir in stdio (local) mode; skip the disk write
         // over HTTP, where the server filesystem is not the caller's machine.
@@ -45,7 +58,7 @@ export function registerDownloadMatrixTestResultsTool(server: McpServer) {
           if (!fs.existsSync(resultsDir)) {
             fs.mkdirSync(resultsDir, { recursive: true });
           }
-          fs.writeFileSync(`${resultsDir}/${assessmentId}.json`, report);
+          fs.writeFileSync(`${resultsDir}/${assessmentId}.json`, reportText);
         }
         return toolSuccess(report);
       } catch (error) {
