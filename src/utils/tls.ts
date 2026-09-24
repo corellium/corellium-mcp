@@ -1,5 +1,6 @@
 import { Agent, type Dispatcher } from 'undici';
 import { MCP_TLS_REJECT_UNAUTHORIZED } from '../config';
+import { currentRequestSignal } from './requestContext';
 
 /**
  * When MCP_TLS_REJECT_UNAUTHORIZED=0, the coordinator is served over a
@@ -29,15 +30,32 @@ export function getCoordinatorDispatcher(): Dispatcher | undefined {
 const DEFAULT_REQUEST_TIMEOUT_MS = 120_000; // 2 minutes
 
 /**
- * A `fetch` wrapper for all coordinator/API calls. It (1) scopes self-signed TLS
- * relaxation to these requests via a dedicated undici dispatcher when opted in,
- * and (2) applies a default request timeout so a stalled upstream cannot hang a
- * tool call forever. Use this instead of the global `fetch`.
+ * A `fetch` wrapper for all coordinator/API calls. It
+ * 1. scopes self-signed TLS relaxation to these requests via a dedicated undici
+ *    dispatcher when opted in (never touches process-wide TLS settings),
+ * 2. applies a default request timeout so a stalled upstream cannot hang a tool
+ *    call forever, and additionally aborts on the MCP request's signal so a
+ *    cancelled tool call cancels the Corellium call it started,
+ * 3. refuses redirects outright.
+ *
+ * Use this instead of the global `fetch`.
  */
 export const coordinatorFetch: typeof fetch = (input, init) => {
   const dispatcher = getCoordinatorDispatcher();
-  const signal = init?.signal ?? AbortSignal.timeout(DEFAULT_REQUEST_TIMEOUT_MS);
+  const requestSignal = currentRequestSignal();
+  const timeoutSignal = init?.signal ?? AbortSignal.timeout(DEFAULT_REQUEST_TIMEOUT_MS);
+  const signal = requestSignal ? AbortSignal.any([requestSignal, timeoutSignal]) : timeoutSignal;
   // `dispatcher` is a valid RequestInit field for Node's fetch (undici) but is
   // not in the DOM lib types, so widen the init object here.
-  return fetch(input, { ...init, signal, ...(dispatcher ? { dispatcher } : {}) } as RequestInit);
+  //
+  // A redirect is an error, not something to follow: the Authorization header
+  // carries a user's Corellium credential, and following a redirect the
+  // coordinator answers with would send that credential to whatever host it
+  // names. A misconfigured coordinator URL now fails loudly instead.
+  return fetch(input, {
+    ...init,
+    signal,
+    redirect: 'error',
+    ...(dispatcher ? { dispatcher } : {}),
+  } as RequestInit);
 };

@@ -1,5 +1,6 @@
 import { InvalidTokenError } from '@modelcontextprotocol/sdk/server/auth/errors.js';
 import { coordinatorUrl } from '../config';
+import { hashToken } from '../client';
 import { coordinatorFetch } from '../utils/tls';
 
 export interface AuthInfo {
@@ -31,8 +32,12 @@ export async function verifyAccessToken(token: string): Promise<AuthInfo> {
 
   let response: Response;
   try {
-    // limit=1 keeps the liveness probe cheap; we only need the auth outcome.
-    response = await coordinatorFetch(`${url}/api/v1/projects?limit=1`, {
+    // Cheapest authenticated v3 listing the tools themselves depend on, so a
+    // successful check also proves the tools' own API version is reachable:
+    // the coordinator removed its v1 project alias, and `/api/v1/projects` now
+    // answers 404 to every caller whatever the token. limit=1 keeps the
+    // liveness probe cheap; we only need the auth outcome.
+    response = await coordinatorFetch(`${url}/api/v3/projects?limit=1`, {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(10000),
     });
@@ -50,8 +55,10 @@ export async function verifyAccessToken(token: string): Promise<AuthInfo> {
     throw new Error(`Token validation failed: HTTP ${response.status}`);
   }
 
-  // Extract user identity from response if available
-  const userId = response.headers.get('x-user-id') || 'corellium-user';
+  // The coordinator exposes no current-user route and no user-id response
+  // header, so identity is the token's own stable digest: it separates tenants
+  // for logging and session binding without ever echoing the credential.
+  const clientId = hashToken(token);
 
   // The coordinator exchanges the API token for a JWT internally and does not
   // expose an expiry, but the MCP bearer-auth middleware requires expiresAt.
@@ -61,7 +68,7 @@ export async function verifyAccessToken(token: string): Promise<AuthInfo> {
 
   return {
     token,
-    clientId: userId,
+    clientId,
     scopes: [],
     expiresAt,
   };

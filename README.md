@@ -105,7 +105,7 @@ All configuration is via environment variables.
 | `CORELLIUM_API_HOST` | Yes (stdio) | — | Base URL of your Corellium instance (e.g. `https://app.corellium.com`) |
 | `MCP_PORT` | No | `3100` | TCP port for HTTP mode |
 | `MCP_BIND_HOST` | No | `127.0.0.1` | Interface to bind in HTTP mode. Set `0.0.0.0` only behind a reverse proxy or container ingress |
-| `MCP_COORDINATOR_URL` | No | `CORELLIUM_API_HOST`, else `http://localhost:1111` | URL used for token validation in HTTP mode. The `localhost:1111` fallback applies only to controller-hosted deployments |
+| `MCP_COORDINATOR_URL` | No | `CORELLIUM_API_HOST`, else `http://localhost:1111` | Corellium coordinator URL in HTTP mode. Used for **both** the per-request token validation and every tool's API calls, so a token can never be validated against one host and then spent against another. The `localhost:1111` fallback applies only to controller-hosted deployments. Redirects from this URL are refused rather than followed |
 | `MCP_ALLOWED_ORIGINS` | No | — | Comma-separated list of allowed browser origins for HTTP mode. Requests carrying an `Origin` header not on this list are rejected (DNS-rebinding protection); non-browser clients are unaffected |
 | `MCP_TLS_REJECT_UNAUTHORIZED` | No | (verification on) | Set to `0` to accept a self-signed coordinator certificate. Scoped to Corellium/coordinator requests only. **Do not set in production** — it disables certificate verification for those calls |
 
@@ -155,6 +155,10 @@ npm run start:http
 | `DELETE` | `/mcp` | Terminate a session |
 
 All `/mcp` endpoints require a `Authorization: Bearer <corellium-api-key>` header. The server validates tokens against the Corellium coordinator before accepting any session.
+
+Each session is bound to the credential that created it: a request naming somebody else's `Mcp-Session-Id` is refused with `403`, so one valid user cannot drive, read or terminate another user's session. Cancelling an MCP request (`notifications/cancelled`, or the transport closing) aborts the Corellium request that call had in flight, and coordinator calls never follow redirects — a redirect would re-send the caller's credential to whatever host it names.
+
+In HTTP mode the server never falls back to `CORELLIUM_API_KEY`: a tool call without a per-request credential fails instead of acting as an operator identity.
 
 ### Docker
 
@@ -427,7 +431,8 @@ Every tool calls the Corellium API through a single client: `@corellium/sdk`, th
 - `getClientFromExtra(extra)` (`src/utils/getClientFromExtra.ts`) resolves the auth context — the per-request Bearer token in HTTP mode, or `CORELLIUM_API_KEY` in stdio mode — and returns a `CorelliumClient` cached per token+host hash with a 5-minute TTL (`src/client.ts`).
 - Tools call the top-level SDK facade with a single request object, e.g. `client.instances.get({ instanceId })`, `client.projects.list({ limit, offset })`, `client.matrix.assessments.list({ ... })`.
 - Responses and errors are shaped by `src/utils/toolResult.ts`: `toolSuccess` returns JSON text content (capped in size); `toolError` returns MCP content with `isError: true`, and for HTTP failures includes the `status` and response `details`.
-- Coordinator/API requests go through a single `fetch` wrapper (`src/utils/tls.ts`) that applies a default request timeout and, when `MCP_TLS_REJECT_UNAUTHORIZED=0`, scopes self-signed-certificate acceptance to Corellium calls only (never the whole process).
+- Coordinator/API requests go through a single `fetch` wrapper (`src/utils/tls.ts`) that applies a default request timeout, aborts an in-flight call when the MCP request that started it is cancelled (`extra.signal`), refuses redirects so a user's Bearer token can never be re-sent to a host the coordinator points at, and, when `MCP_TLS_REJECT_UNAUTHORIZED=0`, scopes self-signed-certificate acceptance to Corellium calls only (never the whole process).
+- In HTTP mode both the token check and every tool call resolve their host through `coordinatorUrl()` (`src/config.ts`), so validation and usage can never target different deployments.
 
 ### Transport Modes
 
@@ -475,18 +480,25 @@ Biome is configured in `biome.json` and scoped to `src/`; it never touches build
 
 ### systemd (controller-hosted)
 
-A systemd unit file is provided in `deploy/corellium-mcp.service` for hosting alongside the Corellium controller. It runs in HTTP mode and depends on `corellium-coordinator.service`.
+A systemd unit (`deploy/corellium-mcp.service`) and an idempotent installer (`deploy/install.sh`) are provided for hosting the server on a Corellium controller. The service runs in HTTP mode as a dedicated, unprivileged `corellium-mcp` user, binds loopback only, and is expected to sit behind the controller's reverse proxy.
 
 ```bash
-# Copy service file
-sudo cp deploy/corellium-mcp.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now corellium-mcp
+# After deploying the tree to /usr/share/corellium/corellium-mcp (with dist/ built):
+sudo /usr/share/corellium/corellium-mcp/deploy/install.sh
 ```
 
-### HAProxy (reverse proxy)
+The installer:
 
-A HAProxy snippet is provided in `deploy/haproxy-snippet.cfg` to route `/mcp` traffic to the MCP server. It sets a 300-second server timeout to support SSE streaming connections.
+- creates the `corellium-mcp` user/group and `/var/lib/corellium-mcp` (mode `0700`),
+- installs production dependencies with the controller's Node toolchain (`/usr/share/corellium/nvm/versions/node/v22.23.3/bin/npm ci --omit=dev`) into a staging directory and swaps it into place, so a registry/auth failure aborts the install **without** touching the running service or the deployed `node_modules`,
+- seeds `/etc/corellium/corellium-mcp.env` (mode `0600`, credential-free) only if it does not already exist,
+- installs the unit, reloads systemd, restarts the service and waits for `/health`.
+
+It never copies or writes an `.npmrc`: registry credentials stay out of the deployed tree. On a host without registry access, pre-populate the npm cache and run it as `sudo NPM_CI_ARGS=--offline deploy/install.sh`.
+
+### Reverse proxy
+
+The service binds `127.0.0.1:3100`. Route `/mcp` (and `/health`) to it from the controller's front proxy — nginx or HAProxy. A HAProxy snippet is provided in `deploy/haproxy-snippet.cfg`; it sets a 300-second server timeout to support SSE streaming connections.
 
 ```haproxy
 acl is_mcp path_beg /mcp
@@ -502,21 +514,22 @@ backend corellium_mcp
 
 ### Environment (HTTP mode)
 
+The unit fixes `NODE_ENV`; every other setting comes from `/etc/corellium/corellium-mcp.env` (values there override the unit's `Environment=`).
+
 | Variable | Value |
 |---|---|
-| `NODE_ENV` | `production` |
-| `MCP_PORT` | `3100` |
-| `MCP_BIND_HOST` | `0.0.0.0` (behind the controller reverse proxy) |
-| `MCP_COORDINATOR_URL` | Internal coordinator URL (e.g. `http://localhost:1111`) |
-| `MCP_ALLOWED_ORIGINS` | Comma-separated allowed CORS origins (optional) |
-
-> In controller deployments, `CORELLIUM_API_KEY` and `CORELLIUM_API_HOST` are **not** required at startup — each request's Bearer token is validated dynamically against the coordinator.
+| `NODE_ENV` | `production` (unit) |
+| `MCP_PORT` | `3100` (server default) |
+| `MCP_BIND_HOST` | `127.0.0.1` (server default; the listener is loopback-only unless deliberately widened) |
+| `MCP_COORDINATOR_URL` | Coordinator URL, e.g. `http://127.0.0.1:1111` on a controller, or `https://<host>` with `NODE_EXTRA_CA_CERTS` for a private CA |
+| `MCP_ALLOWED_ORIGINS` | Comma-separated browser origins allowed to call `/mcp` directly (optional; non-browser clients send no `Origin`) |
+| `CORELLIUM_API_KEY` / `CORELLIUM_API_HOST` | **Not used and not wanted in HTTP mode.** Each request's Bearer token is validated against the coordinator and used for that request's API calls; there is no process-wide credential to fall back to |
 
 ---
 
 ## Compatibility
 
-- **MCP protocol revision:** negotiated by the bundled `@modelcontextprotocol/sdk` (currently supports up to `2025-11-25`, negotiating the highest revision the client offers). The server implements the `tools` capability with `listChanged`; it does not implement `resources`, `prompts`, `logging`, `sampling`, cancellation, or progress.
+- **MCP protocol revision:** negotiated by the bundled `@modelcontextprotocol/sdk` (currently supports up to `2025-11-25`, negotiating the highest revision the client offers). The server implements the `tools` capability with `listChanged`; it does not implement `resources`, `prompts`, `logging`, `sampling`, or progress. An incoming `notifications/cancelled` is honored: it aborts the Corellium request the cancelled tool call had in flight.
 - **Transports:** stdio and StreamableHTTP (with SSE). Verified against the MCP Inspector and stdio MCP clients such as Claude Desktop.
 - **Runtime:** Node.js >= 22.
 

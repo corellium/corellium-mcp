@@ -1,20 +1,46 @@
 [Unit]
-Description=Corellium MCP Server
-After=corellium-coordinator.service
-Requires=corellium-coordinator.service
+Description=Corellium MCP Server (Streamable HTTP)
+After=network-online.target corellium-coordinator.service
+Wants=network-online.target
+# Deliberately no Requires=corellium-coordinator.service: token validation and
+# every tool call are plain HTTP requests, so a coordinator restart must not
+# tear down live MCP sessions with it.
+Documentation=file:/usr/share/corellium/corellium-mcp/README.md
 
 [Service]
 Type=simple
-User=stack
-Environment=NODE_ENV=production
-Environment=MCP_COORDINATOR_URL=http://localhost:1111
-Environment=MCP_PORT=3100
-Environment=MCP_BIND_HOST=0.0.0.0
+User=corellium-mcp
+Group=corellium-mcp
+SyslogIdentifier=corellium-mcp
 WorkingDirectory=/usr/share/corellium/corellium-mcp
-ExecStart=/usr/bin/node dist/index.js --http
+
+# Deployment-specific, credential-free settings: MCP_COORDINATOR_URL and
+# MCP_ALLOWED_ORIGINS. Seeded by deploy/install.sh, preserved across installs.
+# Values in this file override the Environment= settings in this unit.
+EnvironmentFile=/etc/corellium/corellium-mcp.env
+Environment=NODE_ENV=production
+# MCP_PORT (default 3100) and MCP_BIND_HOST (default 127.0.0.1) are set in the
+# environment file as well: the server's own defaults are already loopback-only.
+
+ExecStart=/usr/share/corellium/nvm/versions/node/v22.23.3/bin/node /usr/share/corellium/corellium-mcp/dist/index.js --http
+
 Restart=always
 RestartSec=10
-SyslogIdentifier=corellium-mcp
+
+# Created (and kept at 0700) by deploy/install.sh; the only writable path the
+# unit has under ProtectSystem=strict.
+StateDirectory=corellium-mcp
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+CapabilityBoundingSet=
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
 
 [Install]
 WantedBy=multi-user.target

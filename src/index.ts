@@ -2,8 +2,9 @@
 import { createRequire } from 'node:module';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { CORELLIUM_API_HOST, CORELLIUM_API_KEY, MCP_ALLOWED_ORIGINS, MCP_BIND_HOST, MCP_PORT } from './config';
+import { CORELLIUM_API_HOST, CORELLIUM_API_KEY, MCP_ALLOWED_ORIGINS, MCP_BIND_HOST, MCP_HTTP_MODE, MCP_PORT } from './config';
 import * as tools from './tools';
+import { registerToolsWithRequestContext } from './utils/requestContext';
 import { startHttpServer } from './transports/http';
 
 declare global {
@@ -33,6 +34,11 @@ function createServer(): McpServer {
     },
     { instructions: SERVER_INSTRUCTIONS },
   );
+
+  // Every tool handler runs with the MCP request's abort signal in scope, so a
+  // cancelled call cancels the coordinator request it started. Patched here,
+  // once, before any tool module registers.
+  registerToolsWithRequestContext(server);
 
   // Workflow helper — register first so agents discover it early
   tools.registerHelperTool(server);
@@ -231,7 +237,7 @@ function createServer(): McpServer {
   return server;
 }
 
-const useHttp = process.argv.includes('--http');
+const useHttp = MCP_HTTP_MODE;
 
 if (useHttp) {
   console.error(`Starting Corellium MCP server (HTTP mode) on port ${MCP_PORT}`);

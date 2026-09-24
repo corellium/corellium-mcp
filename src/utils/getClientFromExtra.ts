@@ -1,6 +1,6 @@
 import type { Configuration, CorelliumClient } from '@corellium/sdk';
 import { getCorelliumClient, getCorelliumConfig, hashToken } from '../client';
-import { CORELLIUM_API_HOST, CORELLIUM_API_KEY } from '../config';
+import { CORELLIUM_API_HOST, CORELLIUM_API_KEY, MCP_HTTP_MODE, coordinatorUrl } from '../config';
 
 /**
  * Auth info shape from the MCP SDK's RequestHandlerExtra.
@@ -32,14 +32,24 @@ export function isHttpRequest(extra?: ToolExtra): boolean {
 /**
  * Resolves the auth context from a tool handler's `extra` parameter.
  *
- * - HTTP mode: uses the user's token from extra.authInfo
+ * - HTTP mode: uses the user's token from extra.authInfo against the same
+ *   coordinator URL the bearer-auth middleware validated it with
  * - stdio mode: falls back to the global CORELLIUM_API_KEY env var
  */
 function resolveAuth(extra?: ToolExtra): { token: string; apiHost: string } {
   // HTTP mode: per-user token from auth middleware
   if (extra?.authInfo?.token) {
-    const apiHost = CORELLIUM_API_HOST || 'http://localhost:1111';
-    return { token: extra.authInfo.token, apiHost };
+    return { token: extra.authInfo.token, apiHost: coordinatorUrl() };
+  }
+
+  // HTTP mode without a per-request credential must fail: falling through to a
+  // process-wide service token here would serve one operator's identity to
+  // every caller of this multi-user server.
+  if (MCP_HTTP_MODE) {
+    throw new Error(
+      'No per-user authentication context available. HTTP mode requires a Bearer token on every request ' +
+        'and never falls back to CORELLIUM_API_KEY.',
+    );
   }
 
   // stdio mode: global token from environment
