@@ -66,7 +66,6 @@ export function registerInstallFirmwareTool(server: McpServer) {
       description: 'Install firmware from a previously uploaded firmware (fw) type image.',
       inputSchema: {
         imageId: z.string().describe("Identifier of a previously uploaded 'fw' type image."),
-        filename: z.string().optional().describe('Filename for the image in the firmware service.'),
       },
       annotations: {
         readOnlyHint: false,
@@ -75,10 +74,10 @@ export function registerInstallFirmwareTool(server: McpServer) {
         openWorldHint: false,
       },
     },
-    async ({ imageId, filename }: { imageId: string; filename?: string }, extra) => {
+    async ({ imageId }: { imageId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const result = await client.images.installFirmware({ imageId, filename });
+        const result = await client.images.installFirmware({ imageId });
         return toolSuccess(result);
       } catch (error) {
         return toolError(error);
@@ -117,7 +116,7 @@ export function registerListImagesTool(server: McpServer) {
     async ({ limit, offset, project }: { limit?: number; offset?: number; project?: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const images = await client.images.list({ limit, offset, project });
+        const images = await client.images.list({ limit, offset, projectId: project });
         return toolSuccess(images);
       } catch (error) {
         return toolError(error);

@@ -1,3 +1,4 @@
+import type { CreateInstanceBody, InstanceBootOptions } from '@corellium/sdk';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
@@ -106,32 +107,30 @@ export function registerCreateDeviceTool(server: McpServer) {
     ) => {
       try {
         const client = getClientFromExtra(extra);
-        /*
-         * cores/ram ride in bootOptions, not as top-level fields: the coordinator reads
-         * them from bootOptions and clamps to the flavor's coresMin/coresMax. They are
-         * absent from the v3 schema, so the generated SDK type does not admit them and
-         * they are attached here rather than being dropped at the type boundary.
-         */
-        const bootOptions =
+        // cores/ram ride in bootOptions, not as top-level fields: the coordinator reads
+        // them from bootOptions and clamps to the flavor's coresMin/coresMax.
+        const bootOptions: InstanceBootOptions | undefined =
           cores === undefined && ram === undefined
             ? undefined
             : { ...(cores === undefined ? {} : { cores }), ...(ram === undefined ? {} : { ram }) };
-        const instance = await client.instances.create({
-          project,
+        const body = {
+          projectId: project,
           name,
           flavor,
-          os,
+          osVersion: os,
           ...(osbuild === undefined ? {} : { osBuild: osbuild }),
           ...(origFwPackageUrl === undefined ? {} : { fwPackage: origFwPackageUrl }),
           /*
            * Space-delimited string, not the array the v3 schema declares: the coordinator
            * stores it as one and parses it with `metadata.patches.split(' ')`. Sending an
            * array is accepted and produces a device with no patches, which is the silent
-           * path to "Device is non-rooted".
+           * path to "Device is non-rooted". The generated serializer forwards `patches`
+           * unchanged, so only this field departs from the declared body type.
            */
           ...(patches === undefined || patches.length === 0 ? {} : { patches: patches.join(' ') }),
           ...(bootOptions === undefined ? {} : { bootOptions }),
-        } as Parameters<typeof client.instances.create>[0]);
+        } satisfies Omit<CreateInstanceBody, 'patches'> & { patches?: string };
+        const instance = await client.instances.create(body as CreateInstanceBody);
         return toolSuccess(instance);
       } catch (error) {
         return toolError(error);

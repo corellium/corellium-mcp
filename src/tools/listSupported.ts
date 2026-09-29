@@ -167,8 +167,8 @@ function filterSupportedDevices(type = 'ios', models: Model[]) {
 function mapFirmwaresForDevice(device: Model, firmwares: ModelFirmware[]) {
   return firmwares.map((firmware) => ({
     type: device.type,
-    os: firmware.version,
-    osbuild: firmware.buildId,
+    os: firmware.osVersion,
+    osbuild: firmware.osBuild,
     origFwPackageUrl: firmware.origUrl,
     filename: firmware.filename,
     url: firmware.url,
@@ -180,23 +180,23 @@ function mapFirmwaresForDevice(device: Model, firmwares: ModelFirmware[]) {
 /*
  * Whether a device built from this firmware is rooted.
  *
- * The API does report this (`rooted` on /v1/supported firmwares), but the v3 schema omits
- * the field, so the generated ModelFirmware type has no `rooted` and it is dropped before
- * it reaches us. It is derived here rather than left null because it is the only signal
- * that distinguishes the two builds each Android version publishes, and a caller choosing
- * blind gets an unrooted device on which MATRIX cannot run. Reading it off the type would
- * be preferable; add it to the schema and this helper goes away.
+ * The SDK's `rooted` wins whenever it is present, including an explicit false or null.
+ * Only when it is absent is the value derived, because it is the only signal that
+ * distinguishes the two builds each Android version publishes, and a caller choosing
+ * blind gets an unrooted device on which MATRIX cannot run. Note the generated
+ * deserializer turns a wire `null` into an absent field, so that also reaches the
+ * fallback.
  *
  * Android publishes "<rev> user" and "<rev> userdebug" per version; userdebug is the
  * rooted one, and the suffix appears in both the build id and the image filename.
  *
- * Returns null for iOS rather than false, matching what the API reports: iOS images carry
- * no rooting marker, and jailbreak state there is not a property of the firmware choice.
- * Reporting false would assert "this build is not rooted", which is a different and
- * unsupported claim from "rooting does not apply here". Verified against /v1/supported:
- * all 20 ranchu entries agree with the API's own `rooted` value.
+ * The fallback returns null for iOS rather than false, matching what the API reports:
+ * iOS images carry no rooting marker, and jailbreak state there is not a property of the
+ * firmware choice. Reporting false would assert "this build is not rooted", which is a
+ * different and unsupported claim from "rooting does not apply here".
  */
 function isRootedFirmware(device: Model, firmware: ModelFirmware): boolean | null {
+  if (firmware.rooted !== undefined) return firmware.rooted;
   if (device.type !== 'android') return null;
-  return /userdebug/i.test(`${firmware.buildId ?? ''} ${firmware.filename ?? ''}`);
+  return /userdebug/i.test(`${firmware.osBuild ?? ''} ${firmware.filename ?? ''}`);
 }
