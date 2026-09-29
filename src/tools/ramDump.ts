@@ -8,7 +8,8 @@ export function registerStartRamDumpTool(server: McpServer) {
     'start-ram-dump',
     {
       title: 'Start RAM Dump',
-      description: 'Start a RAM dump for an instance.',
+      description:
+        'Start a RAM dump for an instance. A success result means the request was accepted; it does not mean the dump has finished or is ready to download. Do not call this again to check progress: a repeat call is another start request, not a status check.',
       inputSchema: {
         instanceId: z.string().describe('Instance identifier.'),
       },

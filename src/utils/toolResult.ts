@@ -32,10 +32,17 @@ export function capText(text: string): string {
 
 /**
  * Wraps a successful API result as MCP text content, capping oversized payloads.
+ *
+ * A void SDK method (e.g. an HTTP 202/204 acknowledgement) resolves `undefined`, which
+ * `JSON.stringify` turns into `undefined` rather than text. That becomes the literal
+ * `{"success":true}`: the request was accepted, nothing more — not that background work
+ * finished. Every other value keeps its own JSON, including null, false, 0 and "".
+ * Serialization errors (circular references, BigInt) propagate; they are not a success.
  */
 export function toolSuccess(data: unknown): ToolResult {
+  const json: string | undefined = JSON.stringify(data);
   return {
-    content: [{ type: 'text', text: capText(JSON.stringify(data)) }],
+    content: [{ type: 'text', text: capText(json ?? '{"success":true}') }],
   };
 }
 

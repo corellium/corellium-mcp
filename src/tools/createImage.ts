@@ -80,8 +80,8 @@ export function registerCreateImageTool(server: McpServer) {
           encoding: encoding as CreateImageBody['encoding'],
           name,
           encapsulated,
-          project,
-          instance,
+          projectId: project,
+          instanceId: instance,
         };
         const created = await client.images.create({ ...createImageBody });
         const image = await client.images.uploadData({
