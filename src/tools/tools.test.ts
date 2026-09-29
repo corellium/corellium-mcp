@@ -10,6 +10,7 @@ import {
   ResponseError,
 } from '@corellium/sdk';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
 // Capture registered tool handlers by name instead of standing up a real MCP server.
 type ToolHandler = (
@@ -49,7 +50,7 @@ vi.mock('../utils/getClientFromExtra', () => ({
 // New-tool coverage (one representative per area added in the v3 SDK migration)
 import { registerStartContainerAppTool } from './agentContainers';
 import { registerRunFridaTool } from './agentFrida';
-import { registerShutdownDeviceTool } from './agentSystem';
+import { registerInstallOpenGappsTool, registerShutdownDeviceTool } from './agentSystem';
 import { registerCreateAssessmentTool } from './createAssessment';
 import { registerCreateDeviceTool } from './createDevice';
 import { registerCreateImageTool } from './createImage';
@@ -58,6 +59,7 @@ import { registerDeleteSnapshotTool } from './deleteSnapshot';
 import { registerDownloadMatrixTestResultsTool } from './downloadMatrixTestResults';
 import { registerDownloadPcapTool } from './downloadPcap';
 import { registerGetDeviceTool } from './getDevice';
+import { registerGetDeviceStatusTool } from './getDeviceStatus';
 import { registerCreateHookTool } from './hooks';
 import { registerDeleteImageTool, registerInstallFirmwareTool, registerListImagesTool } from './imagesExtra';
 import { registerInstallProfileTool } from './installProfile';
@@ -78,19 +80,25 @@ import {
   registerListInterconnectsTool,
   registerUpdateInterconnectTool,
 } from './interconnects';
+import { registerListAppsTool } from './listApps';
 import { registerListAssessmentsTool } from './listAssessments';
 import { registerListDevicesTool } from './listDevices';
 import { registerListProjectsTool } from './listProjects';
 import { registerListSnapshotsTool } from './listSnapshots';
-import { registerListSupportedFirmwaresTool } from './listSupported';
+import { registerListSupportedDevicesTool, registerListSupportedFirmwaresTool } from './listSupported';
 import { registerGetAssessmentTool } from './matrixAssessments';
 import { registerCreateProjectKeyTool, registerPatchProjectSettingsTool } from './projectsExtra';
 import { registerClearRamDumpTool, registerPreauthorizeRamDumpTool, registerStartRamDumpTool } from './ramDump';
 import { registerRotateDeviceTool } from './rotateDevice';
+import { registerRunAppTool } from './runApp';
+import { registerSendInputTool } from './sendInput';
+import { registerSendMessageTool } from './sendMessage';
 import { registerSetGpioTool } from './setGpio';
 import { registerSetPeripheralsTool } from './setPeripherals';
 import { registerDeleteSnapshotPermissionsTool, registerShareSnapshotTool } from './snapshotsExtra';
+import { registerStartAssessmentMonitoringTool } from './startAssessmentMonitoring';
 import { registerStartDeviceTool } from './startDevice';
+import { registerUnlockDeviceTool } from './unlockDevice';
 import { registerUploadFileTool } from './uploadFile';
 
 beforeEach(() => {
@@ -579,6 +587,23 @@ describe('tool annotations', () => {
     const annotations = registeredMeta.get('delete-device')?.annotations as Record<string, unknown>;
     expect(annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, openWorldHint: false });
   });
+
+  it('marks install-opengapps as not open-world and keeps its verification inputs', () => {
+    registerInstallOpenGappsTool(fakeServer);
+    const meta = registeredMeta.get('install-opengapps');
+    expect(meta?.annotations).toEqual({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    });
+    expect(Object.keys(meta?.inputSchema as Record<string, unknown>)).toEqual([
+      'instanceId',
+      'url',
+      'hash',
+      'fingerprint',
+    ]);
+  });
 });
 
 // Regression: list-supported-firmwares must resolve the argument by flavor
@@ -1043,5 +1068,202 @@ describe('latest SDK request mapping', () => {
     } finally {
       writeFile.mockRestore();
     }
+  });
+});
+
+describe('send-message SMS body', () => {
+  const args = { instanceId: 'i-sms', number: '+15551234567', text: 'hello' };
+
+  it('sends the source number and text as the SDK SMS body and acknowledges', async () => {
+    sdkCall.mockResolvedValueOnce(undefined satisfies SdkResult<Sdk['instances']['injectMessage']>);
+
+    const result = await callTool(registerSendMessageTool, 'send-message', args);
+
+    expect(result.isError).toBeUndefined();
+    expect(result.content).toEqual([{ type: 'text', text: '{"success":true}' }]);
+    expect(sdkCall).toHaveBeenCalledTimes(1);
+    const [method, request] = sdkCall.mock.calls[0];
+    expect(method).toBe('client.instances.injectMessage');
+    expect(request).toEqual({
+      instanceId: 'i-sms',
+      messageBody: { number: '+15551234567', message: 'hello' },
+    } satisfies SdkRequest<Sdk['instances']['injectMessage']>);
+    const wire = await sendThroughSdk((client) => client.instances.injectMessage(request));
+    expect(wire.method).toBe('POST');
+    expect(wire.url.pathname).toBe('/api/v3/instances/i-sms/message');
+    expect(wire.body).toEqual({ number: '+15551234567', message: 'hello' });
+  });
+
+  it('reports an API rejection with its status and body, not success', async () => {
+    sdkCall.mockRejectedValueOnce(
+      new ResponseError(new Response('{"error":"denied"}', { status: 403, statusText: 'Forbidden' })),
+    );
+
+    const result = await callTool(registerSendMessageTool, 'send-message', args);
+
+    expect(sdkCall).toHaveBeenCalledTimes(1);
+    expect(result.isError).toBe(true);
+    expect(JSON.parse(result.content[0].text ?? '')).toEqual({
+      error: 'HTTP 403 Forbidden',
+      status: 403,
+      details: { error: 'denied' },
+    });
+  });
+
+  it('advertises number as a required source phone number beside text', () => {
+    registerSendMessageTool(fakeServer);
+    const shape = registeredMeta.get('send-message')?.inputSchema as z.ZodRawShape;
+    expect(Object.keys(shape)).toEqual(['instanceId', 'number', 'text']);
+    expect(shape.number.description).toMatch(/source phone number/i);
+
+    const schema = z.object(shape);
+    const missing = schema.safeParse({ instanceId: 'i-sms', text: 'hello' });
+    expect(missing.success).toBe(false);
+    expect(missing.error?.issues.map((issue) => issue.path)).toEqual([['number']]);
+    expect(schema.safeParse(args).success).toBe(true);
+  });
+});
+
+describe('set-gpio group mapping', () => {
+  it('sends the public switch group as the wire switch field', async () => {
+    const sw = { bitCount: 1, banks: [[1]] };
+    const state = { _switch: sw } satisfies SdkResult<Sdk['instances']['setGpios']>;
+    sdkCall.mockResolvedValueOnce(state);
+
+    const result = await callTool(registerSetGpioTool, 'set-gpio', { instanceId: 'i-g', gpios: { switch: sw } });
+
+    expect(result.isError).toBeUndefined();
+    expect(JSON.parse(result.content[0].text ?? '')).toEqual(state);
+    expect(sdkCall).toHaveBeenCalledTimes(1);
+    const [method, request] = sdkCall.mock.calls[0];
+    expect(method).toBe('client.instances.setGpios');
+    expect(request).toEqual({ instanceId: 'i-g', _switch: sw } satisfies SdkRequest<Sdk['instances']['setGpios']>);
+    const wire = await sendThroughSdk((client) => client.instances.setGpios(request), { switch: sw });
+    expect(wire.method).toBe('PUT');
+    expect(wire.url.pathname).toBe('/api/v3/instances/i-g/gpios');
+    expect(wire.body).toEqual({ switch: sw });
+  });
+
+  it('maps led, button and switch together and ignores a nested instanceId', async () => {
+    const led = { bitCount: 1, banks: [[1]] };
+    const button = { bitCount: 2, banks: [[0, 1]] };
+    const sw = { bitCount: 1, banks: [[0], [1]] };
+    const state = { led, button, _switch: sw } satisfies SdkResult<Sdk['instances']['setGpios']>;
+    sdkCall.mockResolvedValueOnce(state);
+
+    const result = await callTool(registerSetGpioTool, 'set-gpio', {
+      instanceId: 'i-g',
+      gpios: { led, button, switch: sw, instanceId: 'wrong-target' },
+    });
+
+    expect(JSON.parse(result.content[0].text ?? '')).toEqual(state);
+    const [, request] = sdkCall.mock.calls[0];
+    expect(request).toEqual({ instanceId: 'i-g', led, button, _switch: sw } satisfies SdkRequest<
+      Sdk['instances']['setGpios']
+    >);
+    const wire = await sendThroughSdk((client) => client.instances.setGpios(request), { led, button, switch: sw });
+    expect(wire.url.pathname).toBe('/api/v3/instances/i-g/gpios');
+    expect(wire.body).toEqual({ led, button, switch: sw });
+  });
+});
+
+describe('send-input events', () => {
+  type InputEvents = SdkRequest<Sdk['instances']['sendInput']>['instanceInputBody'];
+
+  async function sendEvents(events: InputEvents, eta: SdkResult<Sdk['instances']['sendInput']>) {
+    sdkCall.mockResolvedValueOnce(eta);
+
+    const result = await callTool(registerSendInputTool, 'send-input', { instanceId: 'i-in', events });
+
+    expect(result.isError).toBeUndefined();
+    expect(JSON.parse(result.content[0].text ?? '')).toEqual(eta);
+    expect(sdkCall).toHaveBeenCalledTimes(1);
+    const [method, request] = sdkCall.mock.calls[0];
+    expect(method).toBe('client.instances.sendInput');
+    expect(request).toEqual({ instanceId: 'i-in', instanceInputBody: events });
+    const wire = await sendThroughSdk((client) => client.instances.sendInput(request), eta);
+    expect(wire.method).toBe('POST');
+    expect(wire.url.pathname).toBe('/api/v3/instances/i-in/input');
+    return wire.body;
+  }
+
+  it('sends a normalized press and a delayed release with positions and waits unchanged', async () => {
+    const events: InputEvents = [
+      { position: [[5000, 5000]], buttons: ['finger'], normalized: true, wait: 0 },
+      { buttons: [], wait: 250 },
+    ];
+
+    const body = await sendEvents(events, { eta: 250 });
+    expect(body).toStrictEqual(events);
+    expect(body.some((event: Record<string, unknown>) => 'duration' in event)).toBe(false);
+  });
+
+  it('sends a complete curve event with its wait and duration', async () => {
+    const events: InputEvents = [
+      {
+        start: [[1000, 1000]],
+        end: [[9000, 9000]],
+        startButtons: ['finger'],
+        endButtons: [],
+        normalized: true,
+        wait: 10,
+        duration: 200,
+      },
+    ];
+
+    expect(await sendEvents(events, { eta: 210 })).toStrictEqual(events);
+  });
+});
+
+describe('tool descriptions are plain prose', () => {
+  const described: Array<[string, (server: never) => void]> = [
+    ['create-device', registerCreateDeviceTool],
+    ['get-device-status', registerGetDeviceStatusTool],
+    ['list-apps', registerListAppsTool],
+    ['list-supported-devices', registerListSupportedDevicesTool],
+    ['list-supported-firmwares', registerListSupportedFirmwaresTool],
+    ['run-app', registerRunAppTool],
+    ['send-input', registerSendInputTool],
+    ['start-assessment-monitoring', registerStartAssessmentMonitoringTool],
+    ['unlock-device', registerUnlockDeviceTool],
+    ['upload-file', registerUploadFileTool],
+    ['create-assessment', registerCreateAssessmentTool],
+  ];
+  const descriptionOf = (tool: string, register: (server: never) => void) => {
+    register(fakeServer);
+    return String(registeredMeta.get(tool)?.description);
+  };
+
+  it.each(described)('%s has no headings or bullet lists', (tool, register) => {
+    const description = descriptionOf(tool, register);
+    expect(description).not.toMatch(/^\s*#/m);
+    expect(description).not.toMatch(/^\s*[-*•] /m);
+  });
+
+  it('keeps the readiness, rooting and MATRIX cross-references', () => {
+    expect(descriptionOf('create-device', registerCreateDeviceTool)).toContain('patches: ["jailbroken"]');
+    expect(descriptionOf('create-device', registerCreateDeviceTool)).toContain("'get-app-install-status'");
+    expect(descriptionOf('list-supported-firmwares', registerListSupportedFirmwaresTool)).toContain(
+      'Filter for rooted: true',
+    );
+    expect(descriptionOf('create-assessment', registerCreateAssessmentTool)).toContain("'run-matrix-test'");
+    expect(descriptionOf('start-assessment-monitoring', registerStartAssessmentMonitoringTool)).toContain(
+      "'send-input'",
+    );
+  });
+
+  it('send-input states the SDK coordinate scale and timing rules', () => {
+    const description = descriptionOf('send-input', registerSendInputTool);
+    expect(description).toContain('0 to 10000');
+    expect(description).not.toContain('0..1');
+    expect(description).toContain("'wait' is the number of milliseconds to pause before that event runs");
+    expect(description).toContain('it applies only to a complete curve event');
+    expect(description).toContain('cannot hold a press');
+    for (const tool of ['get-app-install-status', 'start-assessment-monitoring', 'stop-assessment-monitoring']) {
+      expect(description).toContain(`'${tool}'`);
+    }
+    const events = (registeredMeta.get('send-input')?.inputSchema as z.ZodRawShape).events;
+    expect(events.description).toContain('A tap is a press then a release');
+    expect(events.description).toContain('"duration" belongs only to a curve event');
   });
 });

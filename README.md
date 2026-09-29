@@ -277,7 +277,7 @@ Authorization: Bearer <your-api-key>
 | `lock-device` | Lock the device screen |
 | `send-input` | Send touch, key, or text input to a device |
 | `rotate-device` | Rotate the device orientation |
-| `send-message` | Send a push notification or SMS to the device |
+| `send-message` | Send an SMS to the device from a given source phone number |
 | `create-screenshot` | Capture a screenshot of the current device screen |
 
 ### Apps
@@ -412,8 +412,6 @@ src/
 │   └── tokenVerifier.ts  # Validates Bearer tokens via Corellium coordinator
 ├── transports/
 │   └── http.ts           # Express + StreamableHTTP transport (HTTP mode)
-├── models/
-│   └── SupportedDevice.ts
 └── tools/
     ├── index.ts          # Re-exports all register*Tool functions
     ├── helper.ts         # matrix-assessment-help tool + canonical workflow sequence

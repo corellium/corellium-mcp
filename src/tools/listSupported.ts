@@ -27,17 +27,8 @@ export function registerListSupportedDevicesTool(server: McpServer) {
       description: `
         List the supported devices for a category (without firmware details).
         The type argument is required and must be "ios" or "android"; only devices of that type are returned.
-        The output will be a list of devices with the following properties:
-        - name: The name of the device
-        - description: The description of the device
-        - flavor: The flavor of the device
-        - type: The type of the device
-        - model: The model of the device
-        - boardConfig: The board configuration of the device
-        - platform: The platform of the device
-        - cpid: The cpid of the device
-        - bdid: The bdid of the device
-        - ipsw: The ipsw of the device
+        Each device in the output has a name, description, flavor, type, model,
+        boardConfig (board configuration), platform, cpid, bdid and ipsw.
       `,
       inputSchema: {
         type: z.enum(['ios', 'android']).describe('Device category to list: "ios" or "android".'),
@@ -75,27 +66,22 @@ export function registerListSupportedFirmwaresTool(server: McpServer) {
       title: 'List Supported Firmwares',
       description: `
         List all supported firmwares for a given device (by flavor or model).
-        The output will be a list of firmwares with the following properties:
-        - type: The type of the device
-        - os: The os of the firmware
-        - osbuild: The osbuild of the firmware
-        - origFwPackageUrl: The origFwPackageUrl of the firmware
-        - filename: The filename of the firmware
-        - url: The url of the firmware
-        - releasedate: The releasedate of the firmware
-        - rooted: Whether a device created from this firmware is rooted. On Android this
-          distinguishes the two builds each version publishes: "<rev> userdebug" is rooted,
-          "<rev> user" is not. Null on iOS, where rooting is not a property of the firmware
-          choice.
+        Each firmware in the output has the device type, the firmware's os, osbuild,
+        origFwPackageUrl, filename, url and releasedate, and a rooted value.
 
-        # Agent Notes
-        - Pass the 'osbuild' of your chosen entry to 'create-device'. If you skip it, the
-          server picks a default build for the OS, and that default is not guaranteed to be
-          the rooted one.
-        - A MATRIX assessment requires a rooted device. Filter for rooted: true before
-          creating a device you intend to assess. Rooting is a property of the firmware
-          build chosen at create time and cannot be added to a device afterwards, so
-          picking the wrong build means recreating the device.
+        rooted says whether a device created from this firmware is rooted. On Android it
+        distinguishes the two builds each version publishes: "<rev> userdebug" is rooted,
+        "<rev> user" is not. It is null on iOS, where rooting is not a property of the
+        firmware choice.
+
+        Pass the 'osbuild' of your chosen entry to 'create-device'. If you skip it, the
+        server picks a default build for the OS, and that default is not guaranteed to be
+        the rooted one.
+
+        A MATRIX assessment requires a rooted device. Filter for rooted: true before
+        creating a device you intend to assess. Rooting is a property of the firmware
+        build chosen at create time and cannot be added to a device afterwards, so
+        picking the wrong build means recreating the device.
       `,
       inputSchema: {
         device: z.string().describe('Device flavor (e.g. "ranchu", "iphone17a") or model (e.g. "iPhone18,4").'),
