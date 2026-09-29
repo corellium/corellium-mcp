@@ -11,24 +11,27 @@ export function registerCreateAssessmentTool(server: McpServer) {
       description: `
       Create a new assessment (a MATRIX report). A device must be created before an assessment can be created.
 
-      # Agent Notes
-      - The device must be ROOTED, and that takes TWO arguments to 'create-device': a
-        "<rev> userdebug" 'osbuild' AND 'patches: ["jailbroken"]'. Either alone is not
-        enough. Rooting is fixed at creation and cannot be added later, so a wrong device
-        must be recreated. Against an unrooted device this call returns an opaque HTTP 500
-        whose server-side cause is "Device is non-rooted"; retrying cannot help.
-      - The device must have at least 4 cores and adequate memory (4096 MB pairs with 4
-        cores). This is above the default for common Android flavors, so cores must be
-        requested explicitly at creation time via 'create-device'.
-      - The app must be installed AND launched ('run-app') before creating the assessment.
-      - The device must be in a running state and unlocked before an assessment can be created.
-      - You can get the device status by calling the 'get-device-status' tool.
-      - You can unlock the device by calling the 'unlock-device' tool.
-      - The bundle ID is the bundle ID of the app to assess. You can find the bundle ID by calling the 'list-apps' tool.
-      - After creating an assessment, you can start monitoring it by calling the 'start-assessment-monitoring' tool.
-      - When monitoring an assessment, you can interact with the device to record the user's actions.
-      - When you are done, you can stop monitoring the assessment by calling the 'stop-assessment-monitoring' tool.
-      - After stopping monitoring, you can get the results of the assessment by calling the 'run-assessment-tests' tool.
+      The device must be ROOTED, and that takes TWO arguments to 'create-device': a
+      "<rev> userdebug" 'osbuild' AND 'patches: ["jailbroken"]'. Either alone is not
+      enough. Rooting is fixed at creation and cannot be added later, so a wrong device
+      must be recreated. Against an unrooted device this call returns an opaque HTTP 500
+      whose server-side cause is "Device is non-rooted"; retrying cannot help.
+
+      The device must have at least 4 cores and adequate memory (4096 MB pairs with 4
+      cores). This is above the default for common Android flavors, so cores must be
+      requested explicitly at creation time via 'create-device'.
+
+      The app must be installed AND launched ('run-app') before creating the assessment.
+      The device must be in a running state and unlocked before an assessment can be
+      created. You can get the device status by calling the 'get-device-status' tool, and
+      unlock the device by calling the 'unlock-device' tool. The bundle ID is the bundle
+      ID of the app to assess; you can find it by calling the 'list-apps' tool.
+
+      After creating an assessment, start monitoring it by calling the
+      'start-assessment-monitoring' tool. While it is monitored, interact with the device
+      to record the user's actions. When you are done, stop monitoring by calling the
+      'stop-assessment-monitoring' tool. Then run the assessment with the
+      'run-matrix-test' tool and fetch its results with 'download-matrix-test-results'.
       `,
       inputSchema: {
         instanceId: z.string().describe('The instance ID of the device to assess. Must be a valid instance ID.'),

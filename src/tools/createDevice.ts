@@ -12,29 +12,31 @@ export function registerCreateDeviceTool(server: McpServer) {
       description: `
       Create a new device.
 
-      # Agent Notes
-      - Creating a device is asynchronous. This tool returns as soon as the instance
-        record exists; the device is not usable yet. Poll 'get-device-status' until it
-        reports "on", and then poll 'get-app-install-status' until it succeeds — a device
-        reports "on" well before its in-guest agent accepts traffic, and agent calls made
-        in that window fail with 500/502/503/504. Treat those statuses as "not ready yet"
-        and retry; do not treat them as the operation failing.
-      - Choosing 'osbuild' is a real decision on Android, not a formality. Each Android
-        version publishes "<rev> user" and "<rev> userdebug", and
-        'list-supported-firmwares' reports which is rootable as a "rooted" boolean per
-        entry. Pick a "userdebug" entry for any device you intend to assess.
-      - Rooting takes BOTH: a "userdebug" 'osbuild' AND 'patches: ["jailbroken"]'. Despite
-        the iOS-sounding name, 'jailbroken' is what MATRIX's root check reads on Android
-        too, and it is persisted (the instance reports it back). Either one alone yields a
-        device MATRIX refuses at 'create-assessment' with an opaque HTTP 500 whose
-        server-side cause is "Device is non-rooted". Verified by A/B on one tenant: the
-        userdebug build with no patches failed the root check; adding 'jailbroken' passed
-        it. A top-level 'rooted' on create is accepted but NOT persisted, so it is not a
-        substitute.
-      - 'cores' and 'ram' are only honored on flavors with dynamic hardware, and only
-        within the flavor's own min/max; otherwise the flavor default applies. MATRIX
-        needs at least 4 cores, which is above the default for common Android flavors, so
-        request cores explicitly for an assessment target.
+      Creating a device is asynchronous. This tool returns as soon as the instance
+      record exists; the device is not usable yet. Poll 'get-device-status' until it
+      reports "on", and then poll 'get-app-install-status' until it succeeds — a device
+      reports "on" well before its in-guest agent accepts traffic, and agent calls made
+      in that window fail with 500/502/503/504. Treat those statuses as "not ready yet"
+      and retry; do not treat them as the operation failing.
+
+      Choosing 'osbuild' is a real decision on Android, not a formality. Each Android
+      version publishes "<rev> user" and "<rev> userdebug", and
+      'list-supported-firmwares' reports which is rootable as a "rooted" boolean per
+      entry. Pick a "userdebug" entry for any device you intend to assess.
+
+      Rooting takes BOTH: a "userdebug" 'osbuild' AND 'patches: ["jailbroken"]'. Despite
+      the iOS-sounding name, 'jailbroken' is what MATRIX's root check reads on Android
+      too, and it is persisted (the instance reports it back). Either one alone yields a
+      device MATRIX refuses at 'create-assessment' with an opaque HTTP 500 whose
+      server-side cause is "Device is non-rooted". Verified by A/B on one tenant: the
+      userdebug build with no patches failed the root check; adding 'jailbroken' passed
+      it. A top-level 'rooted' on create is accepted but NOT persisted, so it is not a
+      substitute.
+
+      'cores' and 'ram' are only honored on flavors with dynamic hardware, and only
+      within the flavor's own min/max; otherwise the flavor default applies. MATRIX
+      needs at least 4 cores, which is above the default for common Android flavors, so
+      request cores explicitly for an assessment target.
       `,
       inputSchema: {
         project: z.string().describe("The project to create the device in. Get project IDs from 'list-projects'."),
