@@ -25,8 +25,13 @@ export function registerListSupportedDevicesTool(server: McpServer) {
     {
       title: 'List Supported Devices',
       description: `
-        List the supported devices for a category (without firmware details).
-        The type argument is required and must be "ios" or "android"; only devices of that type are returned.
+        List the device models visible to the caller (without firmware details).
+        Omit type to return every model the caller is authorized to see. Pass type to return
+        only models whose server-reported type equals it exactly (case-sensitive). Common
+        values are "ios" and "android"; the server may report others (e.g. IoT boards), so
+        call once without type to discover which values exist.
+        An empty list only means no visible model matched; it does not indicate licensing
+        or global availability.
         The output will be a list of devices with the following properties:
         - name: The name of the device
         - description: The description of the device
@@ -40,17 +45,21 @@ export function registerListSupportedDevicesTool(server: McpServer) {
         - ipsw: The ipsw of the device
       `,
       inputSchema: {
-        type: z.enum(['ios', 'android']).describe('Device category to list: "ios" or "android".'),
+        type: z
+          .string()
+          .optional()
+          .describe('Exact server model type to filter by (e.g. "ios", "android"). Omit to list every visible model.'),
       },
       annotations: {
         readOnlyHint: true,
         openWorldHint: false,
       },
     },
-    async ({ type }: { type: string }, extra) => {
+    async ({ type }: { type?: string }, extra) => {
       try {
         const now = Date.now();
-        const cacheKey = `${getTenantKey(extra)}:${type}`;
+        // Absent type is encoded as null so it never collides with any literal string type.
+        const cacheKey = JSON.stringify([getTenantKey(extra), type ?? null]);
         const cached = deviceCache.get(cacheKey);
         if (cached && now - cached.at < CACHE_DURATION_MS) {
           return toolSuccess(cached.data);
@@ -143,10 +152,10 @@ function findModel(models: Model[], device: string): Model | undefined {
   return models.find((m) => m.flavor === device) ?? models.find((m) => m.model === device);
 }
 
-// Returns device info without firmware details
-function filterSupportedDevices(type = 'ios', models: Model[]) {
+// Returns device info without firmware details. An undefined type selects every model.
+function filterSupportedDevices(type: string | undefined, models: Model[]) {
   return models
-    .filter((model) => model.type === type)
+    .filter((model) => type === undefined || model.type === type)
     .map((model) => {
       return {
         name: model.description ?? model.flavor,
