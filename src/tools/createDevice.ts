@@ -19,19 +19,14 @@ export function registerCreateDeviceTool(server: McpServer) {
       in that window fail with 500/502/503/504. Treat those statuses as "not ready yet"
       and retry; do not treat them as the operation failing.
 
-      Choosing 'osbuild' is a real decision on Android, not a formality. Each Android
-      version publishes more than one build, and 'list-supported-firmwares' reports
-      whether each is rooted as a "rooted" boolean per entry. Pick an entry with
-      rooted: true for any device you intend to assess; do not judge by the build name.
-
-      Rooting takes BOTH: a rooted 'osbuild' AND 'patches: ["jailbroken"]'. Despite
-      the iOS-sounding name, 'jailbroken' is what MATRIX's root check reads on Android
-      too, and it is persisted (the instance reports it back). Either one alone yields a
-      device MATRIX refuses at 'create-assessment' with an opaque HTTP 500 whose
-      server-side cause is "Device is non-rooted". Verified by A/B on one tenant: the
-      userdebug build with no patches failed the root check; adding 'jailbroken' passed
-      it. A top-level 'rooted' on create is accepted but NOT persisted, so it is not a
-      substitute.
+      On Android, select an 'osbuild' that 'list-supported-firmwares' reports as
+      rooted: true for an assessment target; do not infer rooting from the build name.
+      Pass BOTH that osbuild AND 'patches: ["jailbroken"]'. Despite the iOS-sounding
+      name, 'jailbroken' is also what MATRIX's root check reads on Android. Either
+      argument alone leaves the Android device unsuitable for assessment.
+      On iOS, use 'patches: ["jailbroken"]' at creation and do not filter out firmware with rooted: null;
+      iOS firmware rooting is not a firmware-choice property. A top-level 'rooted'
+      flag is not a substitute for the jailbreak patch.
 
       'cores' and 'ram' are only honored on flavors with dynamic hardware, and only
       within the flavor's own min/max; otherwise the flavor default applies. MATRIX
@@ -42,12 +37,12 @@ export function registerCreateDeviceTool(server: McpServer) {
         project: z.string().describe("The project to create the device in. Get project IDs from 'list-projects'."),
         name: z.string().describe('A name for the device. Use something you can find again.'),
         flavor: z.string().describe("The device flavor, from 'list-supported-devices' (e.g. ranchu, iphone12)."),
-        os: z.string().describe("The OS version, from 'list-supported-devices' (e.g. 9.0.0)."),
+        os: z.string().describe("The OS version from the 'os' field of 'list-supported-firmwares' (e.g. 9.0.0)."),
         osbuild: z
           .string()
           .optional()
           .describe(
-            'The OS build, from \'list-supported-firmwares\'. Optional; the default build for the OS is used when omitted. On Android this selects the image: use an entry that list-supported-firmwares reports as rooted: true. Necessary but NOT sufficient for MATRIX — pair it with patches: ["jailbroken"].',
+            'The OS build from list-supported-firmwares. Optional; the default build for the OS is used when omitted. For an Android MATRIX target, select an entry reported as rooted: true and also pass patches: ["jailbroken"]. On iOS, a null firmware rooted value does not disqualify the build; use the jailbreak patch at creation.',
           ),
         origFwPackageUrl: z
           .string()
@@ -59,7 +54,7 @@ export function registerCreateDeviceTool(server: McpServer) {
           .array(z.string())
           .optional()
           .describe(
-            'Patches to apply, e.g. ["jailbroken"]. Required for a MATRIX target, on Android as well as iOS: MATRIX\'s root check reads this, and a rooted osbuild alone does not satisfy it. Omitting it makes create-assessment fail with an opaque HTTP 500 ("Device is non-rooted" server-side).',
+            'Patches to apply, e.g. ["jailbroken"]. The jailbreak patch is required for a MATRIX target on both Android and iOS. Android additionally requires a firmware reported as rooted: true; iOS firmware may report rooted: null.',
           ),
         cores: z
           .number()

@@ -15,7 +15,7 @@ export function getMatrixAssessmentPromptSequence() {
       prompt: 'List all available devices to find the instance ID for the device you want to assess.',
       parameters: {},
       notes:
-        'If no device exists, use the create-device tool. For a MATRIX assessment the device must be ROOTED and have at least 4 cores, and neither can be changed after creation: call list-supported-firmwares and pick an entry with rooted: true (use that reported value; do not infer rooting from the build name or filename), pass BOTH its osbuild AND patches: ["jailbroken"] to create-device, plus cores: 4 and ram: 4096. The rooted osbuild alone does NOT root the device: create-assessment then fails with an opaque HTTP 500 whose server-side cause is "Device is non-rooted". An unrooted or under-provisioned device installs the app fine and then fails once monitoring starts, with no error text naming the cause.',
+        'If no device exists, use create-device with at least 4 cores and adequate memory (cores: 4 and ram: 4096 for a MATRIX target). Choose os and osbuild from list-supported-firmwares. On Android, select a build reported as rooted: true and pass BOTH its osbuild AND patches: ["jailbroken"]; do not infer rooting from build names or filenames. On iOS, use patches: ["jailbroken"] at creation and do not filter out firmware with rooted: null; iOS firmware rooting is not a firmware-choice property. A device created without the required rooting must be recreated; retrying create-assessment on an unrooted device cannot fix the "Device is non-rooted" failure.',
     },
     {
       tool: 'get-device-status',

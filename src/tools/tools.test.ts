@@ -1250,8 +1250,8 @@ describe('tool descriptions are plain prose', () => {
   it('keeps the readiness, rooting and MATRIX cross-references', () => {
     expect(descriptionOf('create-device', registerCreateDeviceTool)).toContain('patches: ["jailbroken"]');
     expect(descriptionOf('create-device', registerCreateDeviceTool)).toContain("'get-app-install-status'");
-    expect(descriptionOf('list-supported-firmwares', registerListSupportedFirmwaresTool)).toContain(
-      'Filter for rooted: true',
+    expect(descriptionOf('list-supported-firmwares', registerListSupportedFirmwaresTool)).toMatch(
+      /On Android,\s+filter\s+for rooted: true/,
     );
     expect(descriptionOf('create-assessment', registerCreateAssessmentTool)).toContain("'run-matrix-test'");
     expect(descriptionOf('start-assessment-monitoring', registerStartAssessmentMonitoringTool)).toContain(

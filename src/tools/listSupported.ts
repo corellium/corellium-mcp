@@ -83,14 +83,15 @@ export function registerListSupportedFirmwaresTool(server: McpServer) {
         filename, which the API does not guarantee. It is null when the API gives no
         value (for example on iOS, where rooting is not a property of the firmware choice).
 
-        Pass the 'osbuild' of your chosen entry to 'create-device'. If you skip it, the
-        server picks a default build for the OS, and that default is not guaranteed to be
-        the rooted one.
+        Pass the 'os' and 'osbuild' of your chosen entry to 'create-device'. If you skip
+        osbuild, the server picks a default build for the OS.
 
-        A MATRIX assessment requires a rooted device. Filter for rooted: true before
-        creating a device you intend to assess. Rooting is a property of the firmware
-        build chosen at create time and cannot be added to a device afterwards, so
-        picking the wrong build means recreating the device.
+        A MATRIX assessment requires a rooted or jailbroken device. On Android, filter
+        for rooted: true and pass the selected osbuild with 'patches: ["jailbroken"]'
+        to 'create-device'; the default build is not guaranteed to be rooted.
+        On iOS, use 'patches: ["jailbroken"]' at creation and do not filter out firmware with rooted: null;
+        iOS firmware rooting is not a firmware-choice property. A device created without
+        the required rooting must be recreated before assessment.
       `,
       inputSchema: {
         device: z.string().describe('Device flavor (e.g. "ranchu", "iphone17a") or model (e.g. "iPhone18,4").'),

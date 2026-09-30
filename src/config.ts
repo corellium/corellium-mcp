@@ -31,5 +31,3 @@ export const MCP_TLS_REJECT_UNAUTHORIZED = process.env.MCP_TLS_REJECT_UNAUTHORIZ
 export function coordinatorUrl(): string {
   return process.env.MCP_COORDINATOR_URL || CORELLIUM_API_HOST || 'http://localhost:1111';
 }
-
-export const maskKey = (key: string) => (key ? `${key.slice(0, 4)}...${key.slice(-4)}` : '');

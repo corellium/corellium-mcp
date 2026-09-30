@@ -11,12 +11,14 @@ export function registerCreateAssessmentTool(server: McpServer) {
       description: `
       Create a new assessment (a MATRIX report). A device must be created before an assessment can be created.
 
-      The device must be ROOTED, and that takes TWO arguments to 'create-device': an
-      'osbuild' that 'list-supported-firmwares' reports as rooted: true AND
-      'patches: ["jailbroken"]'. Either alone is not enough. Rooting is fixed at
-      creation and cannot be added later, so a wrong device
-      must be recreated. Against an unrooted device this call returns an opaque HTTP 500
-      whose server-side cause is "Device is non-rooted"; retrying cannot help.
+      The device must be rooted or jailbroken before assessment. On Android, choose an
+      'osbuild' that 'list-supported-firmwares' reports as rooted: true and pass
+      'patches: ["jailbroken"]' to 'create-device'; either alone is not enough.
+      On iOS, use 'patches: ["jailbroken"]' at creation and do not filter out firmware with rooted: null;
+      iOS firmware rooting is not a firmware-choice property. Rooting cannot be added
+      later, so a device created without the required rooting must be recreated.
+      Against an unrooted device this call returns an opaque HTTP 500 whose server-side
+      cause is "Device is non-rooted"; retrying cannot help.
 
       The device must have at least 4 cores and adequate memory (4096 MB pairs with 4
       cores). This is above the default for common Android flavors, so cores must be

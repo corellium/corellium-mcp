@@ -167,6 +167,9 @@ async function connect(stdioHost: string): Promise<void> {
     tools.registerInstallFirmwareTool,
     tools.registerCreateInterconnectTool,
     tools.registerUpgradeDeviceTool,
+    tools.registerPatchProjectSettingsTool,
+    tools.registerCreateAssessmentTool,
+    tools.registerHelperTool,
   ]) {
     register(server);
   }
@@ -755,6 +758,61 @@ describe('tools/list exposes the changed input schemas', () => {
       readOnlyHint: true,
       openWorldHint: false,
     });
+    expect(api.requests).toEqual([]);
+  });
+});
+
+describe('patch-project-settings preserves explicit VPN disconnection', () => {
+  it('sends null to disconnect, omits an unchanged connection, and preserves a connection ID', async () => {
+    const api = await fixture();
+    api.route('PATCH', '/api/v1/projects/p-1/settings', STDIO_TOKEN, { status: 204 });
+    await connect(api.url);
+
+    const connection = '11111111-2222-4333-8444-555555555555';
+    for (const settings of [{ connection: null }, { internetAccess: false }, { connection }]) {
+      expect(await callJson('patch-project-settings', { projectId: 'p-1', ...settings })).toEqual({
+        isError: false,
+        body: { success: true },
+      });
+    }
+
+    expect(api.requests.map((request) => JSON.parse(request.body.toString()))).toEqual([
+      { connection: null },
+      { 'internet-access': false },
+      { connection },
+    ]);
+    expect(api.requests.map((request) => request.contentType)).toEqual([
+      'application/json',
+      'application/json',
+      'application/json',
+    ]);
+  });
+});
+
+describe('MATRIX guidance distinguishes Android rooting from iOS jailbreaks', () => {
+  it('keeps iOS null-valued firmware eligible and directs creation to firmware OS versions', async () => {
+    const api = await fixture();
+    await connect(api.url);
+    const { tools } = await client.listTools();
+    const helper = await callJson('matrix-assessment-help', {});
+    expect(helper.isError).toBe(false);
+    const steps = helper.body as Array<{ tool: string; notes: string }>;
+    const guidance = [
+      ...['create-device', 'create-assessment', 'list-supported-firmwares'].map(
+        (name) => tools.find((tool) => tool.name === name)?.description,
+      ),
+      steps.find((step) => step.tool === 'list-devices')?.notes,
+    ];
+    for (const text of guidance) {
+      expect(text).toMatch(/On Android,[\s\S]*rooted: true/);
+      expect(text).toMatch(/On iOS,[\s\S]*patches: \["jailbroken"\]/);
+      expect(text).toContain('do not filter out firmware with rooted: null');
+    }
+    const osSchema = tools.find((tool) => tool.name === 'create-device')?.inputSchema.properties?.os as
+      | { description?: string }
+      | undefined;
+    expect(osSchema?.description).toContain("'os' field of 'list-supported-firmwares'");
+    expect(osSchema?.description).not.toContain('list-supported-devices');
     expect(api.requests).toEqual([]);
   });
 });

@@ -194,8 +194,11 @@ export function registerPatchProjectSettingsTool(server: McpServer) {
         internetAccess: z.boolean().optional().describe('Whether devices in the project have internet access.'),
         connection: z
           .string()
+          .nullable()
           .optional()
-          .describe('UUIDv4 network connection identifier, or null for no VPN connection.'),
+          .describe(
+            'UUIDv4 network connection identifier. Pass null to disconnect the VPN; omit to leave it unchanged.',
+          ),
         dhcp: z.boolean().optional().describe('Whether DHCP is enabled for the project.'),
       },
       annotations: {
@@ -216,7 +219,7 @@ export function registerPatchProjectSettingsTool(server: McpServer) {
         projectId: string;
         version?: number;
         internetAccess?: boolean;
-        connection?: string;
+        connection?: string | null;
         dhcp?: boolean;
       },
       extra,
