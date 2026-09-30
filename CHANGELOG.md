@@ -15,7 +15,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - `update-interconnect` no longer accepts the body `id` or `status`.
   - `create-interconnect` and `update-interconnect` accept only the SDK protocols `can`, `uart`, `i2c`, `spi`, `gpio`, `usbh`, `eth` (e.g. `eth`, not `ethernet`). The `list-interconnects` protocol filter stays a comma-separated string.
   - `media-play` rejects a call that gives both or neither of `imageId` and `url`, before contacting the API.
-  - `set-peripherals` sends only the peripheral fields the SDK supports; other keys are not forwarded, and a nested `instanceId` cannot change the target device.
+  - `set-peripherals` accepts only the peripheral fields the SDK supports, each checked against its SDK type or allowed values. An unknown key (including a nested `instanceId`) or a wrong value is rejected before contacting the API, instead of being silently dropped; zero values and partial updates are still sent.
+  - `create-image` accepts only the SDK image types and encodings for `type` and `encoding`, and rejects anything else before contacting the API.
   - Existing input names (`project`, `os`, `instance`, and `rotate-device`'s 0–3 orientation numbering) are unchanged and mapped onto the SDK's new fields.
 - `send-message` now requires `number`, the source phone number the SMS appears to come from. The SDK message body needs both a number and the text; without a number the text was dropped and an empty body was sent.
 
@@ -27,7 +28,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Invalid or expired Bearer tokens now return HTTP `401` (with a `WWW-Authenticate` challenge) in HTTP mode instead of `500`.
 - The `list-supported-firmwares` results are no longer silently filtered to a hardcoded set of iOS build IDs.
 - Tools whose SDK call succeeds with no response body (HTTP 202/204) no longer report a false failure. `start-ram-dump`, `attach-interface`, `detach-interface`, `clear-panics`, `media-play`, `media-stop`, `restore-backup`, `set-device-state`, `start-netdump`, `stop-netdump` and `patch-project-settings` now return `{"success":true}`, meaning the request was accepted. The `start-ram-dump` description now says that success does not mean the dump is finished or ready to download.
-- `list-supported-firmwares` reports the API's own `rooted` value when present, instead of guessing from the build name.
+- `list-supported-firmwares` reports only the API's own `rooted` value, and `null` when the API gives none. It no longer guesses rooting from the build name or filename, which could mark a build rooted or unrooted wrongly. The firmware, `create-device` and MATRIX descriptions now tell agents to pick a build by that `rooted` value, not by its name.
+- `create-device` sends `patches` as the list the API declares (e.g. `["jailbroken"]`) instead of joining it into one string; the Coordinator combines the list itself.
 - `set-gpio` now sends the `switch` group. It was silently dropped because the SDK names that field `_switch`; `led`, `button` and `switch` are now mapped explicitly, other group names are not sent, and a nested `instanceId` cannot change the target device.
 - The `send-input` description now matches the API: `normalized: true` uses 0–10000 coordinates (not 0–1), `wait` is milliseconds before an event, and `duration` applies only to a complete curve event, so a tap is a press followed by a release.
 - `install-opengapps` is annotated `openWorldHint: false`, like every other Corellium tool.

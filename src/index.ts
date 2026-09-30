@@ -2,7 +2,14 @@
 import { createRequire } from 'node:module';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { CORELLIUM_API_HOST, CORELLIUM_API_KEY, MCP_ALLOWED_ORIGINS, MCP_BIND_HOST, MCP_HTTP_MODE, MCP_PORT } from './config';
+import {
+  CORELLIUM_API_HOST,
+  CORELLIUM_API_KEY,
+  MCP_ALLOWED_ORIGINS,
+  MCP_BIND_HOST,
+  MCP_HTTP_MODE,
+  MCP_PORT,
+} from './config';
 import * as tools from './tools';
 import { registerToolsWithRequestContext } from './utils/requestContext';
 import { startHttpServer } from './transports/http';

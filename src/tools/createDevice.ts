@@ -20,11 +20,11 @@ export function registerCreateDeviceTool(server: McpServer) {
       and retry; do not treat them as the operation failing.
 
       Choosing 'osbuild' is a real decision on Android, not a formality. Each Android
-      version publishes "<rev> user" and "<rev> userdebug", and
-      'list-supported-firmwares' reports which is rootable as a "rooted" boolean per
-      entry. Pick a "userdebug" entry for any device you intend to assess.
+      version publishes more than one build, and 'list-supported-firmwares' reports
+      whether each is rooted as a "rooted" boolean per entry. Pick an entry with
+      rooted: true for any device you intend to assess; do not judge by the build name.
 
-      Rooting takes BOTH: a "userdebug" 'osbuild' AND 'patches: ["jailbroken"]'. Despite
+      Rooting takes BOTH: a rooted 'osbuild' AND 'patches: ["jailbroken"]'. Despite
       the iOS-sounding name, 'jailbroken' is what MATRIX's root check reads on Android
       too, and it is persisted (the instance reports it back). Either one alone yields a
       device MATRIX refuses at 'create-assessment' with an opaque HTTP 500 whose
@@ -47,7 +47,7 @@ export function registerCreateDeviceTool(server: McpServer) {
           .string()
           .optional()
           .describe(
-            'The OS build, from \'list-supported-firmwares\'. Optional; the default build for the OS is used when omitted. On Android this selects the image: a "userdebug" build can be rooted, a "user" build cannot. Necessary but NOT sufficient for MATRIX — pair it with patches: ["jailbroken"].',
+            'The OS build, from \'list-supported-firmwares\'. Optional; the default build for the OS is used when omitted. On Android this selects the image: use an entry that list-supported-firmwares reports as rooted: true. Necessary but NOT sufficient for MATRIX — pair it with patches: ["jailbroken"].',
           ),
         origFwPackageUrl: z
           .string()
@@ -59,7 +59,7 @@ export function registerCreateDeviceTool(server: McpServer) {
           .array(z.string())
           .optional()
           .describe(
-            'Patches to apply, e.g. ["jailbroken"]. Required for a MATRIX target, on Android as well as iOS: MATRIX\'s root check reads this, and a "userdebug" osbuild alone does not satisfy it. Omitting it makes create-assessment fail with an opaque HTTP 500 ("Device is non-rooted" server-side).',
+            'Patches to apply, e.g. ["jailbroken"]. Required for a MATRIX target, on Android as well as iOS: MATRIX\'s root check reads this, and a rooted osbuild alone does not satisfy it. Omitting it makes create-assessment fail with an opaque HTTP 500 ("Device is non-rooted" server-side).',
           ),
         cores: z
           .number()
@@ -115,24 +115,17 @@ export function registerCreateDeviceTool(server: McpServer) {
           cores === undefined && ram === undefined
             ? undefined
             : { ...(cores === undefined ? {} : { cores }), ...(ram === undefined ? {} : { ram }) };
-        const body = {
+        const body: CreateInstanceBody = {
           projectId: project,
           name,
           flavor,
           osVersion: os,
           ...(osbuild === undefined ? {} : { osBuild: osbuild }),
           ...(origFwPackageUrl === undefined ? {} : { fwPackage: origFwPackageUrl }),
-          /*
-           * Space-delimited string, not the array the v3 schema declares: the coordinator
-           * stores it as one and parses it with `metadata.patches.split(' ')`. Sending an
-           * array is accepted and produces a device with no patches, which is the silent
-           * path to "Device is non-rooted". The generated serializer forwards `patches`
-           * unchanged, so only this field departs from the declared body type.
-           */
-          ...(patches === undefined || patches.length === 0 ? {} : { patches: patches.join(' ') }),
+          ...(patches === undefined || patches.length === 0 ? {} : { patches }),
           ...(bootOptions === undefined ? {} : { bootOptions }),
-        } satisfies Omit<CreateInstanceBody, 'patches'> & { patches?: string };
-        const instance = await client.instances.create(body as CreateInstanceBody);
+        };
+        const instance = await client.instances.create(body);
         return toolSuccess(instance);
       } catch (error) {
         return toolError(error);

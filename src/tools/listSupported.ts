@@ -69,10 +69,10 @@ export function registerListSupportedFirmwaresTool(server: McpServer) {
         Each firmware in the output has the device type, the firmware's os, osbuild,
         origFwPackageUrl, filename, url and releasedate, and a rooted value.
 
-        rooted says whether a device created from this firmware is rooted. On Android it
-        distinguishes the two builds each version publishes: "<rev> userdebug" is rooted,
-        "<rev> user" is not. It is null on iOS, where rooting is not a property of the
-        firmware choice.
+        rooted is the API's own statement of whether a device created from this firmware
+        is rooted. Use it as reported; do not infer rooting from the build name or
+        filename, which the API does not guarantee. It is null when the API gives no
+        value (for example on iOS, where rooting is not a property of the firmware choice).
 
         Pass the 'osbuild' of your chosen entry to 'create-device'. If you skip it, the
         server picks a default build for the OS, and that default is not guaranteed to be
@@ -159,30 +159,8 @@ function mapFirmwaresForDevice(device: Model, firmwares: ModelFirmware[]) {
     filename: firmware.filename,
     url: firmware.url,
     releasedate: firmware.releaseDate,
-    rooted: isRootedFirmware(device, firmware),
+    // Authoritative only: the decoder maps a wire null or missing value to undefined,
+    // which is reported as null ("no value"), never guessed from the build name.
+    rooted: firmware.rooted ?? null,
   }));
-}
-
-/*
- * Whether a device built from this firmware is rooted.
- *
- * The SDK's `rooted` wins whenever it is present, including an explicit false or null.
- * Only when it is absent is the value derived, because it is the only signal that
- * distinguishes the two builds each Android version publishes, and a caller choosing
- * blind gets an unrooted device on which MATRIX cannot run. Note the generated
- * deserializer turns a wire `null` into an absent field, so that also reaches the
- * fallback.
- *
- * Android publishes "<rev> user" and "<rev> userdebug" per version; userdebug is the
- * rooted one, and the suffix appears in both the build id and the image filename.
- *
- * The fallback returns null for iOS rather than false, matching what the API reports:
- * iOS images carry no rooting marker, and jailbreak state there is not a property of the
- * firmware choice. Reporting false would assert "this build is not rooted", which is a
- * different and unsupported claim from "rooting does not apply here".
- */
-function isRootedFirmware(device: Model, firmware: ModelFirmware): boolean | null {
-  if (firmware.rooted !== undefined) return firmware.rooted;
-  if (device.type !== 'android') return null;
-  return /userdebug/i.test(`${firmware.osBuild ?? ''} ${firmware.filename ?? ''}`);
 }

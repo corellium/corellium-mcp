@@ -1,5 +1,5 @@
 import { openAsBlob } from 'node:fs';
-import type { CreateImageBody } from '@corellium/sdk';
+import { type CreateImageBody, ImageEncoding, ImageType } from '@corellium/sdk';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { getClientFromExtra, isHttpRequest } from '../utils/getClientFromExtra';
@@ -15,7 +15,7 @@ export function registerCreateImageTool(server: McpServer) {
       To upload an app (e.g., "Upload my Cafe app"), use the upload-file tool instead.
 
       Use this tool to create a new image in Corellium, such as a kernel, ramdisk, device tree, or wordlist for MATRIX assessments.
-      Allowed image types: mast-wordlist, fwbinary, kernel, devicetree, ramdisk, loaderfile, sepfw, seprom, bootrom, llb, iboot, ibootdata, fwpackage, partition, backup.
+      The type must be one of the API's image types (listed in the input schema), e.g. mast-wordlist, fwbinary, kernel, devicetree, ramdisk, fwpackage, partition or backup.
 
       - Wordlists must be associated with a device and be plain text files of type "mast-wordlist".
       - Wordlists must be named without spaces or special characters.
@@ -24,11 +24,9 @@ export function registerCreateImageTool(server: McpServer) {
       `,
       inputSchema: {
         type: z
-          .string()
-          .describe(
-            'Image type (required). Allowed image types are `mast-wordlist`, `fwbinary`, `kernel`, `devicetree`, `ramdisk`, `loaderfile`, `sepfw`, `seprom`, `bootrom`, `llb`, `iboot`, `ibootdata`, `fwpackage`, `partition`, and `backup`.',
-          ),
-        encoding: z.string().describe('How the file is stored (allowed: plain)'),
+          .nativeEnum(ImageType)
+          .describe('Image type (required), e.g. `mast-wordlist` for a MATRIX wordlist, `kernel` or `ramdisk`.'),
+        encoding: z.nativeEnum(ImageEncoding).describe('How the file is stored: `plain` for an unencrypted file.'),
         name: z.string().describe('Image name'),
         file: z
           .string()
@@ -58,8 +56,8 @@ export function registerCreateImageTool(server: McpServer) {
         project,
         instance,
       }: {
-        type: string;
-        encoding: string;
+        type: ImageType;
+        encoding: ImageEncoding;
         name: string;
         file: string;
         encapsulated?: boolean;
@@ -76,14 +74,14 @@ export function registerCreateImageTool(server: McpServer) {
       try {
         const client = getClientFromExtra(extra);
         const createImageBody: CreateImageBody = {
-          type: type as CreateImageBody['type'],
-          encoding: encoding as CreateImageBody['encoding'],
+          type,
+          encoding,
           name,
           encapsulated,
           projectId: project,
           instanceId: instance,
         };
-        const created = await client.images.create({ ...createImageBody });
+        const created = await client.images.create(createImageBody);
         const image = await client.images.uploadData({
           imageId: created.id,
           file: await openAsBlob(file),

@@ -47,7 +47,9 @@ Each tool lives in its own file under `src/tools/` and is wired in three places:
    method (`satisfies SdkRequest<Sdk['ramDump']['start']>` for the request,
    `undefined satisfies SdkResult<Sdk['ramDump']['start']>` for a void result) instead of
    inventing a response body the SDK never returns. When a field could be lost in the
-   generated serializer, replay the captured request with `sendThroughSdk`.
+   generated serializer, replay the captured request with `sendThroughSdk`. When the tool's
+   decoded response or input schema matters, add a case to `src/tools/wireContracts.test.ts`,
+   which runs a real MCP client, the real SDK client and a loopback fixture Coordinator.
 
 If a tool reads or writes the server's local filesystem, gate it with
 `isHttpRequest(extra)` and return `httpFilesystemDisabledError(name)` in HTTP mode

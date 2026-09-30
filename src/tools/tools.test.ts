@@ -653,10 +653,9 @@ describe('list-supported-firmwares device resolution', () => {
     expect(getSoftwareCall?.[1]).toEqual({ model: 'ranchu' });
   });
 
-  it('derives rooted per Android build when the SDK omits it', async () => {
-    // Without a rooted value the two builds each Android version publishes look alike,
-    // and a caller choosing blind gets an unrooted device on which a MATRIX assessment
-    // fails after monitoring starts, with nothing naming the cause.
+  it('reports rooted as null when the SDK omits it, without guessing from the build name', async () => {
+    // The API's rooted value is the only authority. A build or filename that reads
+    // "userdebug" is not evidence of rooting, so an absent value stays "no value".
     sdkCall.mockResolvedValueOnce([{ flavor: 'google-pixel-3', model: 'ranchu', type: 'android' }]);
     sdkCall.mockResolvedValueOnce([
       { osVersion: '10.0.0', osBuild: 'r47 user', filename: 'ranchu-10.0.0-r47-user.coreimg' },
@@ -671,12 +670,12 @@ describe('list-supported-firmwares device resolution', () => {
 
     const firmwares = JSON.parse(result.content[0].text ?? '');
     expect(firmwares.map((f: { osbuild: string; rooted: boolean | null }) => [f.osbuild, f.rooted])).toEqual([
-      ['r47 user', false],
-      ['r47 userdebug', true],
+      ['r47 user', null],
+      ['r47 userdebug', null],
     ]);
   });
 
-  it('lets an explicit SDK rooted value win over the userdebug guess', async () => {
+  it('reports an explicit SDK rooted value unchanged, whatever the build is named', async () => {
     sdkCall.mockResolvedValueOnce([{ flavor: 'google-pixel-4', model: 'ranchu', type: 'android' }]);
     sdkCall.mockResolvedValueOnce([
       {
@@ -757,12 +756,10 @@ describe('filesystem tools gated in HTTP mode', () => {
 });
 
 describe('create-device rooting and dynamic-hardware fields', () => {
-  // `patches` must reach POST /v3/instances as a space-delimited string and cores/ram
-  // inside bootOptions. Proven necessary by A/B on a live tenant, read from MAST's own
-  // stack trace: a "userdebug" osbuild with NO patches failed the root check at
-  // mast.mjs:197 ("Device is non-rooted"); adding "jailbroken" passed it and execution
-  // reached mast.mjs:205. These assertions replay the request through the generated
-  // serializer so neither a type-driven cleanup nor an SDK upgrade can quietly drop them.
+  // POST /v3/instances takes `patches` as the string array the v3 schema declares; the
+  // Coordinator normalizes it to stored text itself. cores/ram ride inside bootOptions.
+  // These assertions replay the request through the generated serializer so neither a
+  // type-driven cleanup nor an SDK upgrade can quietly drop them.
   it('maps project/os to projectId/osVersion and keeps patches and cores/ram on the wire', async () => {
     const created = { id: 'i-new', state: 'creating' } satisfies SdkResult<Sdk['instances']['create']>;
     sdkCall.mockResolvedValueOnce(created);
@@ -789,9 +786,7 @@ describe('create-device rooting and dynamic-hardware fields', () => {
       flavor: 'ranchu',
       osVersion: '11.0.0',
       osBuild: 'r25 userdebug',
-      // A string, not the array the v3 schema declares: the coordinator parses it with
-      // split(' '), so an array yields a device with no patches.
-      patches: 'jailbroken',
+      patches: ['jailbroken'],
       bootOptions: { cores: 4, ram: 4096 },
     };
     expect(request).toEqual(expectedWire);
