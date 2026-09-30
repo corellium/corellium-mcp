@@ -1,15 +1,23 @@
 import { randomUUID } from 'node:crypto';
 import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js';
+import type { OAuthTokenVerifier } from '@modelcontextprotocol/sdk/server/auth/provider.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import express from 'express';
 import { verifyAccessToken } from '../auth/tokenVerifier';
+import { hashToken } from '../client';
 
-interface HttpServerOptions {
+export interface HttpServerOptions {
   port: number;
   bindHost?: string;
   allowedOrigins?: string[];
+}
+
+export interface HttpAppOptions {
+  allowedOrigins?: string[];
+  /** Overridable in tests; defaults to the coordinator-backed verifier. */
+  verifier?: OAuthTokenVerifier;
 }
 
 // Sliding-window per-IP rate limit for /mcp requests.
@@ -22,12 +30,22 @@ const RATE_LIMIT_MAX_REQUESTS = 300;
 const SESSION_IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
 const SESSION_SWEEP_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 
+interface SessionEntry {
+  transport: StreamableHTTPServerTransport;
+  lastSeen: number;
+  /**
+   * Digest of the bearer token that initialized the session. Every later
+   * request for that session must present the same credential.
+   */
+  ownerKey: string;
+}
+
 /**
- * Starts the MCP server with StreamableHTTP transport.
+ * Builds the Express app serving MCP over Streamable HTTP.
  * Each authenticated session gets its own transport and McpServer instance.
  */
-export async function startHttpServer(createServer: () => McpServer, options: HttpServerOptions): Promise<void> {
-  const { port, bindHost = '127.0.0.1', allowedOrigins } = options;
+export function createHttpApp(createServer: () => McpServer, options: HttpAppOptions = {}): express.Express {
+  const { allowedOrigins, verifier = { verifyAccessToken } } = options;
   const app = express();
   app.use(express.json());
 
@@ -41,8 +59,8 @@ export async function startHttpServer(createServer: () => McpServer, options: Ht
     next(err);
   });
 
-  // Map of sessionId → { transport, lastSeen } (for reconnects + idle reaping).
-  const transports = new Map<string, { transport: StreamableHTTPServerTransport; lastSeen: number }>();
+  // Map of sessionId → session (for reconnects + idle reaping).
+  const transports = new Map<string, SessionEntry>();
   const touch = (sessionId: string) => {
     const entry = transports.get(sessionId);
     if (entry) entry.lastSeen = Date.now();
@@ -96,8 +114,22 @@ export async function startHttpServer(createServer: () => McpServer, options: Ht
     next();
   };
 
+  // Sessions are bound to the credential that created them: a second caller
+  // holding a different valid token must not be able to drive, read or
+  // terminate somebody else's session just by naming its id. The map is keyed
+  // by session id alone, so this check is what keeps a shared server multi-user.
+  const ownerKeyOf = (req: express.Request): string => (req.auth?.token ? hashToken(req.auth.token) : '');
+  const ownedByCaller = (entry: SessionEntry, req: express.Request): boolean => entry.ownerKey === ownerKeyOf(req);
+  const rejectForeignSession = (res: express.Response): void => {
+    res.status(403).json({
+      jsonrpc: '2.0',
+      error: { code: -32000, message: 'Session belongs to another credential' },
+      id: null,
+    });
+  };
+
   // Bearer auth middleware — validates Corellium API tokens
-  const bearerAuth = requireBearerAuth({ verifier: { verifyAccessToken } });
+  const bearerAuth = requireBearerAuth({ verifier });
   const authMiddleware = [originGuard, rateLimit, bearerAuth];
 
   // Health check — no auth required
@@ -108,12 +140,16 @@ export async function startHttpServer(createServer: () => McpServer, options: Ht
   // MCP POST — initialize new session or handle existing
   app.post('/mcp', authMiddleware, async (req: express.Request, res: express.Response) => {
     const sessionId = req.headers['mcp-session-id'] as string | undefined;
+    const existing = sessionId ? transports.get(sessionId) : undefined;
 
     try {
-      if (sessionId && transports.has(sessionId)) {
-        // Existing session
+      if (sessionId && existing) {
+        if (!ownedByCaller(existing, req)) {
+          rejectForeignSession(res);
+          return;
+        }
         touch(sessionId);
-        await transports.get(sessionId)?.transport.handleRequest(req, res, req.body);
+        await existing.transport.handleRequest(req, res, req.body);
         return;
       }
 
@@ -122,7 +158,7 @@ export async function startHttpServer(createServer: () => McpServer, options: Ht
         const transport = new StreamableHTTPServerTransport({
           sessionIdGenerator: () => randomUUID(),
           onsessioninitialized: (sid) => {
-            transports.set(sid, { transport, lastSeen: Date.now() });
+            transports.set(sid, { transport, lastSeen: Date.now(), ownerKey: ownerKeyOf(req) });
           },
           allowedOrigins,
           enableDnsRebindingProtection: !!allowedOrigins?.length,
@@ -168,23 +204,44 @@ export async function startHttpServer(createServer: () => McpServer, options: Ht
   // MCP GET — SSE stream for an existing session
   app.get('/mcp', authMiddleware, async (req: express.Request, res: express.Response) => {
     const sessionId = req.headers['mcp-session-id'] as string | undefined;
-    if (!sessionId || !transports.has(sessionId)) {
+    const entry = sessionId ? transports.get(sessionId) : undefined;
+    if (!sessionId || !entry) {
       res.status(404).json({ error: 'Session not found' });
       return;
     }
+    if (!ownedByCaller(entry, req)) {
+      rejectForeignSession(res);
+      return;
+    }
     touch(sessionId);
-    await transports.get(sessionId)?.transport.handleRequest(req, res);
+    await entry.transport.handleRequest(req, res);
   });
 
   // MCP DELETE — terminate session
   app.delete('/mcp', authMiddleware, async (req: express.Request, res: express.Response) => {
     const sessionId = req.headers['mcp-session-id'] as string | undefined;
-    if (sessionId && transports.has(sessionId)) {
-      await transports.get(sessionId)?.transport.handleRequest(req, res);
-    } else {
+    const entry = sessionId ? transports.get(sessionId) : undefined;
+    if (!sessionId || !entry) {
       res.status(404).json({ error: 'Session not found' });
+      return;
     }
+    if (!ownedByCaller(entry, req)) {
+      rejectForeignSession(res);
+      return;
+    }
+    await entry.transport.handleRequest(req, res);
   });
+
+  return app;
+}
+
+/**
+ * Starts the MCP server with StreamableHTTP transport, bound to `bindHost`
+ * (loopback by default) for the reverse proxy in front of it to reach.
+ */
+export async function startHttpServer(createServer: () => McpServer, options: HttpServerOptions): Promise<void> {
+  const { port, bindHost = '127.0.0.1', allowedOrigins } = options;
+  const app = createHttpApp(createServer, { allowedOrigins });
 
   await new Promise<void>((resolve, reject) => {
     const httpServer = app.listen(port, bindHost, () => {

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import type { MediaPlayBody } from '@corellium/sdk';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { getClientFromExtra, isHttpRequest } from '../utils/getClientFromExtra';
@@ -207,9 +208,17 @@ export function registerMediaPlayTool(server: McpServer) {
       },
     },
     async ({ instanceId, imageId, url }: { instanceId: string; imageId?: string; url?: string }, extra) => {
+      let mediaPlayBody: MediaPlayBody;
+      if (imageId !== undefined && url === undefined) {
+        mediaPlayBody = { imageId };
+      } else if (url !== undefined && imageId === undefined) {
+        mediaPlayBody = { url };
+      } else {
+        return toolError(new Error('media-play needs exactly one media source: provide either imageId or url.'));
+      }
       try {
         const client = getClientFromExtra(extra);
-        const result = await client.instances.mediaPlay({ instanceId, imageId, url });
+        const result = await client.instances.mediaPlay({ instanceId, mediaPlayBody });
         return toolSuccess(result);
       } catch (error) {
         return toolError(error);
@@ -415,7 +424,6 @@ export function registerUpgradeDeviceTool(server: McpServer) {
         instanceId: z.string().describe('The instance ID of the device.'),
         os: z.string().describe('The target OS version to upgrade to.'),
         osBuild: z.string().optional().describe('The specific OS build to upgrade to.'),
-        imageId: z.string().optional().describe('The ID of a firmware image to upgrade with.'),
       },
       annotations: {
         readOnlyHint: false,
@@ -424,13 +432,10 @@ export function registerUpgradeDeviceTool(server: McpServer) {
         openWorldHint: false,
       },
     },
-    async (
-      { instanceId, os, osBuild, imageId }: { instanceId: string; os: string; osBuild?: string; imageId?: string },
-      extra,
-    ) => {
+    async ({ instanceId, os, osBuild }: { instanceId: string; os: string; osBuild?: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const result = await client.instances.upgrade({ instanceId, os, osBuild, imageId });
+        const result = await client.instances.upgrade({ instanceId, osVersion: os, osBuild });
         return toolSuccess(result);
       } catch (error) {
         return toolError(error);

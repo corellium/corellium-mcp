@@ -1,3 +1,4 @@
+import type { CreateInstanceBody, InstanceBootOptions } from '@corellium/sdk';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
@@ -11,29 +12,31 @@ export function registerCreateDeviceTool(server: McpServer) {
       description: `
       Create a new device.
 
-      # Agent Notes
-      - Creating a device is asynchronous. This tool returns as soon as the instance
-        record exists; the device is not usable yet. Poll 'get-device-status' until it
-        reports "on", and then poll 'get-app-install-status' until it succeeds — a device
-        reports "on" well before its in-guest agent accepts traffic, and agent calls made
-        in that window fail with 500/502/503/504. Treat those statuses as "not ready yet"
-        and retry; do not treat them as the operation failing.
-      - Choosing 'osbuild' is a real decision on Android, not a formality. Each Android
-        version publishes "<rev> user" and "<rev> userdebug", and
-        'list-supported-firmwares' reports which is rootable as a "rooted" boolean per
-        entry. Pick a "userdebug" entry for any device you intend to assess.
-      - Rooting takes BOTH: a "userdebug" 'osbuild' AND 'patches: ["jailbroken"]'. Despite
-        the iOS-sounding name, 'jailbroken' is what MATRIX's root check reads on Android
-        too, and it is persisted (the instance reports it back). Either one alone yields a
-        device MATRIX refuses at 'create-assessment' with an opaque HTTP 500 whose
-        server-side cause is "Device is non-rooted". Verified by A/B on one tenant: the
-        userdebug build with no patches failed the root check; adding 'jailbroken' passed
-        it. A top-level 'rooted' on create is accepted but NOT persisted, so it is not a
-        substitute.
-      - 'cores' and 'ram' are only honored on flavors with dynamic hardware, and only
-        within the flavor's own min/max; otherwise the flavor default applies. MATRIX
-        needs at least 4 cores, which is above the default for common Android flavors, so
-        request cores explicitly for an assessment target.
+      Creating a device is asynchronous. This tool returns as soon as the instance
+      record exists; the device is not usable yet. Poll 'get-device-status' until it
+      reports "on", and then poll 'get-app-install-status' until it succeeds — a device
+      reports "on" well before its in-guest agent accepts traffic, and agent calls made
+      in that window fail with 500/502/503/504. Treat those statuses as "not ready yet"
+      and retry; do not treat them as the operation failing.
+
+      Choosing 'osbuild' is a real decision on Android, not a formality. Each Android
+      version publishes more than one build, and 'list-supported-firmwares' reports
+      whether each is rooted as a "rooted" boolean per entry. Pick an entry with
+      rooted: true for any device you intend to assess; do not judge by the build name.
+
+      Rooting takes BOTH: a rooted 'osbuild' AND 'patches: ["jailbroken"]'. Despite
+      the iOS-sounding name, 'jailbroken' is what MATRIX's root check reads on Android
+      too, and it is persisted (the instance reports it back). Either one alone yields a
+      device MATRIX refuses at 'create-assessment' with an opaque HTTP 500 whose
+      server-side cause is "Device is non-rooted". Verified by A/B on one tenant: the
+      userdebug build with no patches failed the root check; adding 'jailbroken' passed
+      it. A top-level 'rooted' on create is accepted but NOT persisted, so it is not a
+      substitute.
+
+      'cores' and 'ram' are only honored on flavors with dynamic hardware, and only
+      within the flavor's own min/max; otherwise the flavor default applies. MATRIX
+      needs at least 4 cores, which is above the default for common Android flavors, so
+      request cores explicitly for an assessment target.
       `,
       inputSchema: {
         project: z.string().describe("The project to create the device in. Get project IDs from 'list-projects'."),
@@ -44,7 +47,7 @@ export function registerCreateDeviceTool(server: McpServer) {
           .string()
           .optional()
           .describe(
-            'The OS build, from \'list-supported-firmwares\'. Optional; the default build for the OS is used when omitted. On Android this selects the image: a "userdebug" build can be rooted, a "user" build cannot. Necessary but NOT sufficient for MATRIX — pair it with patches: ["jailbroken"].',
+            'The OS build, from \'list-supported-firmwares\'. Optional; the default build for the OS is used when omitted. On Android this selects the image: use an entry that list-supported-firmwares reports as rooted: true. Necessary but NOT sufficient for MATRIX — pair it with patches: ["jailbroken"].',
           ),
         origFwPackageUrl: z
           .string()
@@ -56,7 +59,7 @@ export function registerCreateDeviceTool(server: McpServer) {
           .array(z.string())
           .optional()
           .describe(
-            'Patches to apply, e.g. ["jailbroken"]. Required for a MATRIX target, on Android as well as iOS: MATRIX\'s root check reads this, and a "userdebug" osbuild alone does not satisfy it. Omitting it makes create-assessment fail with an opaque HTTP 500 ("Device is non-rooted" server-side).',
+            'Patches to apply, e.g. ["jailbroken"]. Required for a MATRIX target, on Android as well as iOS: MATRIX\'s root check reads this, and a rooted osbuild alone does not satisfy it. Omitting it makes create-assessment fail with an opaque HTTP 500 ("Device is non-rooted" server-side).',
           ),
         cores: z
           .number()
@@ -106,32 +109,23 @@ export function registerCreateDeviceTool(server: McpServer) {
     ) => {
       try {
         const client = getClientFromExtra(extra);
-        /*
-         * cores/ram ride in bootOptions, not as top-level fields: the coordinator reads
-         * them from bootOptions and clamps to the flavor's coresMin/coresMax. They are
-         * absent from the v3 schema, so the generated SDK type does not admit them and
-         * they are attached here rather than being dropped at the type boundary.
-         */
-        const bootOptions =
+        // cores/ram ride in bootOptions, not as top-level fields: the coordinator reads
+        // them from bootOptions and clamps to the flavor's coresMin/coresMax.
+        const bootOptions: InstanceBootOptions | undefined =
           cores === undefined && ram === undefined
             ? undefined
             : { ...(cores === undefined ? {} : { cores }), ...(ram === undefined ? {} : { ram }) };
-        const instance = await client.instances.create({
-          project,
+        const body: CreateInstanceBody = {
+          projectId: project,
           name,
           flavor,
-          os,
+          osVersion: os,
           ...(osbuild === undefined ? {} : { osBuild: osbuild }),
           ...(origFwPackageUrl === undefined ? {} : { fwPackage: origFwPackageUrl }),
-          /*
-           * Space-delimited string, not the array the v3 schema declares: the coordinator
-           * stores it as one and parses it with `metadata.patches.split(' ')`. Sending an
-           * array is accepted and produces a device with no patches, which is the silent
-           * path to "Device is non-rooted".
-           */
-          ...(patches === undefined || patches.length === 0 ? {} : { patches: patches.join(' ') }),
+          ...(patches === undefined || patches.length === 0 ? {} : { patches }),
           ...(bootOptions === undefined ? {} : { bootOptions }),
-        } as Parameters<typeof client.instances.create>[0]);
+        };
+        const instance = await client.instances.create(body);
         return toolSuccess(instance);
       } catch (error) {
         return toolError(error);

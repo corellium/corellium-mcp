@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
 import { toolError, toolSuccess } from '../utils/toolResult';
+import { paginationSchema } from './pagination';
 
 export function registerDeleteImageTool(server: McpServer) {
   server.registerTool(
@@ -66,7 +67,6 @@ export function registerInstallFirmwareTool(server: McpServer) {
       description: 'Install firmware from a previously uploaded firmware (fw) type image.',
       inputSchema: {
         imageId: z.string().describe("Identifier of a previously uploaded 'fw' type image."),
-        filename: z.string().optional().describe('Filename for the image in the firmware service.'),
       },
       annotations: {
         readOnlyHint: false,
@@ -75,10 +75,10 @@ export function registerInstallFirmwareTool(server: McpServer) {
         openWorldHint: false,
       },
     },
-    async ({ imageId, filename }: { imageId: string; filename?: string }, extra) => {
+    async ({ imageId }: { imageId: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const result = await client.images.installFirmware({ imageId, filename });
+        const result = await client.images.installFirmware({ imageId });
         return toolSuccess(result);
       } catch (error) {
         return toolError(error);
@@ -94,18 +94,7 @@ export function registerListImagesTool(server: McpServer) {
       title: 'List Images',
       description: 'List images. Returns a paginated envelope; pass limit/offset to page.',
       inputSchema: {
-        limit: z
-          .number()
-          .int()
-          .positive()
-          .optional()
-          .describe('Maximum number of results to return (server default applies if omitted).'),
-        offset: z
-          .number()
-          .int()
-          .nonnegative()
-          .optional()
-          .describe('Number of results to skip, for paging past the first page.'),
+        ...paginationSchema,
         project: z.string().optional().describe('Filter results to a single project.'),
       },
       annotations: {
@@ -117,7 +106,7 @@ export function registerListImagesTool(server: McpServer) {
     async ({ limit, offset, project }: { limit?: number; offset?: number; project?: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        const images = await client.images.list({ limit, offset, project });
+        const images = await client.images.list({ limit, offset, projectId: project });
         return toolSuccess(images);
       } catch (error) {
         return toolError(error);

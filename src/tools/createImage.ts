@@ -1,5 +1,5 @@
 import { openAsBlob } from 'node:fs';
-import type { CreateImageBody } from '@corellium/sdk';
+import { type CreateImageBody, ImageEncoding, ImageType } from '@corellium/sdk';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { getClientFromExtra, isHttpRequest } from '../utils/getClientFromExtra';
@@ -10,25 +10,15 @@ export function registerCreateImageTool(server: McpServer) {
     'create-image',
     {
       title: 'Create Image',
-      description: `Create a new image (kernel, ramdisk, etc.) in Corellium.
-      ⚠️ Note: This tool is NOT for uploading application files (such as IPA or APK files).
-      To upload an app (e.g., "Upload my Cafe app"), use the upload-file tool instead.
-
-      Use this tool to create a new image in Corellium, such as a kernel, ramdisk, device tree, or wordlist for MATRIX assessments.
-      Allowed image types: mast-wordlist, fwbinary, kernel, devicetree, ramdisk, loaderfile, sepfw, seprom, bootrom, llb, iboot, ibootdata, fwpackage, partition, backup.
-
-      - Wordlists must be associated with a device and be plain text files of type "mast-wordlist".
-      - Wordlists must be named without spaces or special characters.
-      - Must use the full path to the file on the local machine.
-      - If the instance is required and not specified, prompt the user for the instance ID.
-      `,
+      description: `Create an image and upload its data from a local file. This tool is available only in stdio mode.
+      Use upload-file for IPA or APK applications instead. Choose an image type from the input schema,
+      such as kernel, ramdisk, devicetree or mast-wordlist, and provide the full local file path and instance ID.
+      MATRIX wordlists must be plain text, use the mast-wordlist type and have names without spaces or special characters.`,
       inputSchema: {
         type: z
-          .string()
-          .describe(
-            'Image type (required). Allowed image types are `mast-wordlist`, `fwbinary`, `kernel`, `devicetree`, `ramdisk`, `loaderfile`, `sepfw`, `seprom`, `bootrom`, `llb`, `iboot`, `ibootdata`, `fwpackage`, `partition`, and `backup`.',
-          ),
-        encoding: z.string().describe('How the file is stored (allowed: plain)'),
+          .nativeEnum(ImageType)
+          .describe('Image type (required), e.g. `mast-wordlist` for a MATRIX wordlist, `kernel` or `ramdisk`.'),
+        encoding: z.nativeEnum(ImageEncoding).describe('How the file is stored: `plain` for an unencrypted file.'),
         name: z.string().describe('Image name'),
         file: z
           .string()
@@ -58,8 +48,8 @@ export function registerCreateImageTool(server: McpServer) {
         project,
         instance,
       }: {
-        type: string;
-        encoding: string;
+        type: ImageType;
+        encoding: ImageEncoding;
         name: string;
         file: string;
         encapsulated?: boolean;
@@ -76,14 +66,14 @@ export function registerCreateImageTool(server: McpServer) {
       try {
         const client = getClientFromExtra(extra);
         const createImageBody: CreateImageBody = {
-          type: type as CreateImageBody['type'],
-          encoding: encoding as CreateImageBody['encoding'],
+          type,
+          encoding,
           name,
           encapsulated,
-          project,
-          instance,
+          projectId: project,
+          instanceId: instance,
         };
-        const created = await client.images.create({ ...createImageBody });
+        const created = await client.images.create(createImageBody);
         const image = await client.images.uploadData({
           imageId: created.id,
           file: await openAsBlob(file),

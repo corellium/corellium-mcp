@@ -38,9 +38,18 @@ Each tool lives in its own file under `src/tools/` and is wired in three places:
    `destructiveHint`/`idempotentHint` for mutating tools; `openWorldHint: false` throughout.
 3. In the handler, get the client with `getClientFromExtra(extra)` and call the SDK facade
    (`client.<namespace>.<method>({ ... })`). Return `toolSuccess(result)`; on error return
-   `toolError(error)` — never throw. Do not use raw HTTP.
+   `toolError(error)` — never throw. Do not use raw HTTP. A void SDK method resolves
+   `undefined`, which `toolSuccess` reports as `{"success":true}`: the API accepted the
+   request, not that any background work finished. Where that difference matters (e.g.
+   `start-ram-dump`), say so in the tool description.
 4. Re-export from `src/tools/index.ts` and register in `src/index.ts`.
-5. Add a table-driven case to `src/tools/tools.test.ts`.
+5. Add a table-driven case to `src/tools/tools.test.ts`. Type its fixtures against the SDK
+   method (`satisfies SdkRequest<Sdk['ramDump']['start']>` for the request,
+   `undefined satisfies SdkResult<Sdk['ramDump']['start']>` for a void result) instead of
+   inventing a response body the SDK never returns. When a field could be lost in the
+   generated serializer, replay the captured request with `sendThroughSdk`. When the tool's
+   decoded response or input schema matters, add a case to `src/tools/wireContracts.test.ts`,
+   which runs a real MCP client, the real SDK client and a loopback fixture Coordinator.
 
 If a tool reads or writes the server's local filesystem, gate it with
 `isHttpRequest(extra)` and return `httpFilesystemDisabledError(name)` in HTTP mode

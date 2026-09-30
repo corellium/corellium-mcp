@@ -67,7 +67,7 @@ list-devices → get-device-status → unlock-device → get-app-install-status 
 
 ### Key Models
 
-`src/models/SupportedDevice.ts` defines `SupportedDevice` and `Firmware` types used for device/firmware listing and filtering.
+`src/tools/listSupported.ts` uses the generated `Model` and `ModelFirmware` types from `@corellium/sdk` for device and firmware listings.
 
 ## Conventions
 

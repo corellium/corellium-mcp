@@ -16,6 +16,8 @@ build/
 .env.development.local
 .env.test.local
 .env.production.local
+# May carry registry credentials; never commit and never ship it with a deploy.
+.npmrc
 
 # IDE and editor files
 .vscode/

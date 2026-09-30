@@ -1,6 +1,11 @@
 export const CORELLIUM_API_KEY = process.env.CORELLIUM_API_KEY || '';
 export const CORELLIUM_API_HOST = process.env.CORELLIUM_API_HOST || '';
 
+// Transport selection. Declared here (not at the entry point) so the auth layer
+// can tell the two modes apart: HTTP mode must never fall back to a process-wide
+// service credential, stdio mode has no per-request one.
+export const MCP_HTTP_MODE = process.argv.includes('--http');
+
 // HTTP transport config
 export const MCP_PORT = parseInt(process.env.MCP_PORT || '3100', 10);
 // Bind localhost unless explicitly widened (e.g. MCP_BIND_HOST=0.0.0.0 behind
@@ -16,10 +21,12 @@ export const MCP_ALLOWED_ORIGINS = process.env.MCP_ALLOWED_ORIGINS
 export const MCP_TLS_REJECT_UNAUTHORIZED = process.env.MCP_TLS_REJECT_UNAUTHORIZED !== '0';
 
 /**
- * Single source of truth for the coordinator base URL used to validate Bearer
- * tokens in HTTP mode. Prefers MCP_COORDINATOR_URL, then CORELLIUM_API_HOST,
- * then the controller-local default. Read via this helper everywhere so the
- * fallback chain is defined once.
+ * Single source of truth for the coordinator base URL in HTTP mode: both the
+ * Bearer-token check (src/auth/tokenVerifier.ts) and every tool's API calls
+ * (src/utils/getClientFromExtra.ts) resolve their host here, so a token can
+ * never be validated against one host and then spent against another.
+ * Prefers MCP_COORDINATOR_URL, then CORELLIUM_API_HOST, then the
+ * controller-local default.
  */
 export function coordinatorUrl(): string {
   return process.env.MCP_COORDINATOR_URL || CORELLIUM_API_HOST || 'http://localhost:1111';

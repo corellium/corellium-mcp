@@ -13,14 +13,10 @@ export function registerCreateScreenshotTool(server: McpServer) {
     'create-screenshot',
     {
       title: 'Retrieve a screenshot from a Corellium instance',
-      description: `
-        Captures a screenshot from a Corellium device instance and saves it to a temporary file, returning the file path.
-
-        - This tool is used to capture a screenshot of the device screen.
-        - This tool can be used in coordination with the AI agents OCR capabilities to extract text or bounding boxes from the screenshot.
-        `,
+      description:
+        'Capture a device screenshot and return it as an inline image. In stdio mode, also save a temporary file and return its path; HTTP mode does not write a local file. The image can be used for OCR or locating screen elements.',
       inputSchema: {
-        instanceId: z.string().describe("The UUID of the device instance. Use the 'list-instances' tool to find it."),
+        instanceId: z.string().describe("The UUID of the device instance. Use the 'list-devices' tool to find it."),
         format: z
           .enum(['png', 'jpg'])
           .default('png')

@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
 import { toolError, toolSuccess } from '../utils/toolResult';
+import { paginationSchema } from './pagination';
 
 export function registerClearHooksTool(server: McpServer) {
   server.registerTool(
@@ -173,18 +174,7 @@ export function registerListHooksTool(server: McpServer) {
         'List the hypervisor hooks for an instance. Returns a paginated envelope; pass limit/offset to page.',
       inputSchema: {
         instanceId: z.string().describe('The instance ID to list hooks for. Must be a valid instance ID.'),
-        limit: z
-          .number()
-          .int()
-          .positive()
-          .optional()
-          .describe('Maximum number of results to return (server default applies if omitted).'),
-        offset: z
-          .number()
-          .int()
-          .nonnegative()
-          .optional()
-          .describe('Number of results to skip, for paging past the first page.'),
+        ...paginationSchema,
         sort: z.enum(['ASC', 'DESC']).optional().describe('Sort order by creation date.'),
       },
       annotations: {
