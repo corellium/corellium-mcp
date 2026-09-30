@@ -14,8 +14,36 @@ describe('toolSuccess', () => {
   it('caps oversized payloads', () => {
     const big = { blob: 'x'.repeat(MAX_TEXT_BYTES + 1000) };
     const result = toolSuccess(big);
-    expect(result.content[0].text).toContain('[truncated:');
+    expect(result.isError).toBeUndefined();
+    expect(result.content[0].text).toContain(
+      `[truncated: ${MAX_TEXT_BYTES + 1011} bytes exceeded the ${MAX_TEXT_BYTES}-byte limit]`,
+    );
     expect(Buffer.byteLength(result.content[0].text, 'utf8')).toBeLessThan(MAX_TEXT_BYTES + 200);
+  });
+
+  it('acknowledges a resolved void SDK call (undefined) as {"success":true}', () => {
+    // JSON.stringify(undefined) is undefined, not text; this used to throw inside capText
+    // and turn a successful mutation (e.g. an HTTP 202 RAM-dump start) into isError.
+    const result = toolSuccess(undefined);
+    expect(result.isError).toBeUndefined();
+    expect(result.content).toEqual([{ type: 'text', text: '{"success":true}' }]);
+  });
+
+  it.each([
+    ['null', null, 'null'],
+    ['an empty string', '', '""'],
+    ['zero', 0, '0'],
+    ['false', false, 'false'],
+  ])('keeps %s as its own JSON rather than a fabricated acknowledgement', (_label, value, text) => {
+    const result = toolSuccess(value);
+    expect(result.isError).toBeUndefined();
+    expect(result.content).toEqual([{ type: 'text', text }]);
+  });
+
+  it('lets serialization errors propagate instead of reporting success', () => {
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+    expect(() => toolSuccess(circular)).toThrow(TypeError);
   });
 });
 

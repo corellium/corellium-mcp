@@ -10,6 +10,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **List tools now return the v3 paginated envelope** (`{ results, count, total, limit, offset, hasMore }`) instead of a bare array. Consumers that indexed the array directly must read `.results`. `list-devices`, `list-projects`, `list-teams`, and `list-roles` now accept optional `limit`/`offset` arguments for paging.
 - All tools call the Corellium API through the generated `@corellium/sdk` top-level facade (`client.<namespace>.*`); the previous `corellium-typescript` and raw-axios paths are gone.
+- **Upgraded `@corellium/sdk` to `1.0.0-dev.366`** (pinned exactly; `package.json` and the lockfile now agree). Input changes that follow the SDK:
+  - `install-firmware` no longer accepts `filename`, and `upgrade-device` no longer accepts `imageId`; the SDK dropped both.
+  - `update-interconnect` no longer accepts the body `id` or `status`.
+  - `create-interconnect` and `update-interconnect` accept only the SDK protocols `can`, `uart`, `i2c`, `spi`, `gpio`, `usbh`, `eth` (e.g. `eth`, not `ethernet`). The `list-interconnects` protocol filter stays a comma-separated string.
+  - `media-play` rejects a call that gives both or neither of `imageId` and `url`, before contacting the API.
+  - `set-peripherals` sends only the peripheral fields the SDK supports; other keys are not forwarded, and a nested `instanceId` cannot change the target device.
+  - Existing input names (`project`, `os`, `instance`, and `rotate-device`'s 0–3 orientation numbering) are unchanged and mapped onto the SDK's new fields.
+- `send-message` now requires `number`, the source phone number the SMS appears to come from. The SDK message body needs both a number and the text; without a number the text was dropped and an empty body was sent.
 
 ### Fixed
 
@@ -18,6 +26,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `set-gpio` input schema now matches the API's structured GPIO shape (`{ <name>: { bitCount, banks } }`) instead of a flat `{ pin: value }` map that the API rejected.
 - Invalid or expired Bearer tokens now return HTTP `401` (with a `WWW-Authenticate` challenge) in HTTP mode instead of `500`.
 - The `list-supported-firmwares` results are no longer silently filtered to a hardcoded set of iOS build IDs.
+- Tools whose SDK call succeeds with no response body (HTTP 202/204) no longer report a false failure. `start-ram-dump`, `attach-interface`, `detach-interface`, `clear-panics`, `media-play`, `media-stop`, `restore-backup`, `set-device-state`, `start-netdump`, `stop-netdump` and `patch-project-settings` now return `{"success":true}`, meaning the request was accepted. The `start-ram-dump` description now says that success does not mean the dump is finished or ready to download.
+- `list-supported-firmwares` reports the API's own `rooted` value when present, instead of guessing from the build name.
+- `set-gpio` now sends the `switch` group. It was silently dropped because the SDK names that field `_switch`; `led`, `button` and `switch` are now mapped explicitly, other group names are not sent, and a nested `instanceId` cannot change the target device.
+- The `send-input` description now matches the API: `normalized: true` uses 0–10000 coordinates (not 0–1), `wait` is milliseconds before an event, and `duration` applies only to a complete curve event, so a tap is a press followed by a release.
+- `install-opengapps` is annotated `openWorldHint: false`, like every other Corellium tool.
 
 ### Security
 

@@ -99,7 +99,7 @@ export function registerInstallOpenGappsTool(server: McpServer) {
         hash: z.string().describe('Expected SHA-256 hash of the downloaded package.'),
         fingerprint: z.string().describe('Build fingerprint to install the package against.'),
       },
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     async (
       { instanceId, url, hash, fingerprint }: { instanceId: string; url: string; hash: string; fingerprint: string },

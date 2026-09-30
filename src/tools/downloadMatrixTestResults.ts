@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { V3DownloadReportFormatEnum } from '@corellium/sdk';
+import { AssessmentFormat } from '@corellium/sdk';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { getClientFromExtra, isHttpRequest } from '../utils/getClientFromExtra';
@@ -35,7 +35,7 @@ export function registerDownloadMatrixTestResultsTool(server: McpServer) {
         const report = await client.matrix.assessments.downloadReport({
           instanceId,
           assessmentId,
-          format: V3DownloadReportFormatEnum.Json,
+          format: AssessmentFormat.Json,
         });
         /*
          * `downloadReport` is declared `Promise<string>` but returns a parsed object for

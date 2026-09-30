@@ -1,3 +1,4 @@
+import { InterconnectProtocol } from '@corellium/sdk';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
@@ -18,7 +19,7 @@ export function registerCreateInterconnectTool(server: McpServer) {
       description: 'Create an I/O interconnect for a project and attach virtual device interfaces.',
       inputSchema: {
         name: z.string().describe('The name of the interconnect.'),
-        protocol: z.string().describe('The interconnect protocol.'),
+        protocol: z.nativeEnum(InterconnectProtocol).describe('The interconnect protocol.'),
         project: z.string().describe('The project ID to create the interconnect in.'),
         type: z.enum(['hub', 'switch']).describe('The interconnect type.'),
         interfaces: z.array(interfaceSchema).describe('The interfaces to attach to the interconnect.'),
@@ -39,7 +40,7 @@ export function registerCreateInterconnectTool(server: McpServer) {
         interfaces,
       }: {
         name: string;
-        protocol: string;
+        protocol: InterconnectProtocol;
         project: string;
         type: 'hub' | 'switch';
         interfaces: { deviceId: string; interfaceId: string }[];
@@ -48,7 +49,7 @@ export function registerCreateInterconnectTool(server: McpServer) {
     ) => {
       try {
         const client = getClientFromExtra(extra);
-        const result = await client.interconnects.create({ name, protocol, project, type, interfaces });
+        const result = await client.interconnects.create({ name, protocol, projectId: project, type, interfaces });
         return toolSuccess(result);
       } catch (error) {
         return toolError(error);
@@ -157,7 +158,16 @@ export function registerListInterconnectsTool(server: McpServer) {
     ) => {
       try {
         const client = getClientFromExtra(extra);
-        const result = await client.interconnects.list({ limit, offset, name, protocol, type, status, project, sort });
+        const result = await client.interconnects.list({
+          limit,
+          offset,
+          name,
+          protocol,
+          type,
+          status,
+          projectId: project,
+          sort,
+        });
         return toolSuccess(result);
       } catch (error) {
         return toolError(error);
@@ -217,11 +227,9 @@ export function registerUpdateInterconnectTool(server: McpServer) {
         interconnectId: z.string().describe('The interconnect identifier.'),
         name: z.string().describe('The name of the interconnect.'),
         interfaces: z.array(interfaceSchema).describe('The interfaces to attach to the interconnect.'),
-        id: z.string().optional().describe('The interconnect ID (body).'),
         project: z.string().optional().describe('The project ID.'),
-        protocol: z.string().optional().describe('The interconnect protocol.'),
+        protocol: z.nativeEnum(InterconnectProtocol).optional().describe('The interconnect protocol.'),
         type: z.enum(['hub', 'switch']).optional().describe('The interconnect type.'),
-        status: z.enum(['attached', 'detached', 'connected']).optional().describe('The interconnect status.'),
       },
       annotations: {
         readOnlyHint: false,
@@ -235,20 +243,16 @@ export function registerUpdateInterconnectTool(server: McpServer) {
         interconnectId,
         name,
         interfaces,
-        id,
         project,
         protocol,
         type,
-        status,
       }: {
         interconnectId: string;
         name: string;
         interfaces: { deviceId: string; interfaceId: string }[];
-        id?: string;
         project?: string;
-        protocol?: string;
+        protocol?: InterconnectProtocol;
         type?: 'hub' | 'switch';
-        status?: 'attached' | 'detached' | 'connected';
       },
       extra,
     ) => {
@@ -258,11 +262,9 @@ export function registerUpdateInterconnectTool(server: McpServer) {
           interconnectId,
           name,
           interfaces,
-          id,
-          project,
+          projectId: project,
           protocol,
           type,
-          status,
         });
         return toolSuccess(result);
       } catch (error) {

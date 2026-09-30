@@ -27,17 +27,8 @@ export function registerListSupportedDevicesTool(server: McpServer) {
       description: `
         List the supported devices for a category (without firmware details).
         The type argument is required and must be "ios" or "android"; only devices of that type are returned.
-        The output will be a list of devices with the following properties:
-        - name: The name of the device
-        - description: The description of the device
-        - flavor: The flavor of the device
-        - type: The type of the device
-        - model: The model of the device
-        - boardConfig: The board configuration of the device
-        - platform: The platform of the device
-        - cpid: The cpid of the device
-        - bdid: The bdid of the device
-        - ipsw: The ipsw of the device
+        Each device in the output has a name, description, flavor, type, model,
+        boardConfig (board configuration), platform, cpid, bdid and ipsw.
       `,
       inputSchema: {
         type: z.enum(['ios', 'android']).describe('Device category to list: "ios" or "android".'),
@@ -75,27 +66,22 @@ export function registerListSupportedFirmwaresTool(server: McpServer) {
       title: 'List Supported Firmwares',
       description: `
         List all supported firmwares for a given device (by flavor or model).
-        The output will be a list of firmwares with the following properties:
-        - type: The type of the device
-        - os: The os of the firmware
-        - osbuild: The osbuild of the firmware
-        - origFwPackageUrl: The origFwPackageUrl of the firmware
-        - filename: The filename of the firmware
-        - url: The url of the firmware
-        - releasedate: The releasedate of the firmware
-        - rooted: Whether a device created from this firmware is rooted. On Android this
-          distinguishes the two builds each version publishes: "<rev> userdebug" is rooted,
-          "<rev> user" is not. Null on iOS, where rooting is not a property of the firmware
-          choice.
+        Each firmware in the output has the device type, the firmware's os, osbuild,
+        origFwPackageUrl, filename, url and releasedate, and a rooted value.
 
-        # Agent Notes
-        - Pass the 'osbuild' of your chosen entry to 'create-device'. If you skip it, the
-          server picks a default build for the OS, and that default is not guaranteed to be
-          the rooted one.
-        - A MATRIX assessment requires a rooted device. Filter for rooted: true before
-          creating a device you intend to assess. Rooting is a property of the firmware
-          build chosen at create time and cannot be added to a device afterwards, so
-          picking the wrong build means recreating the device.
+        rooted says whether a device created from this firmware is rooted. On Android it
+        distinguishes the two builds each version publishes: "<rev> userdebug" is rooted,
+        "<rev> user" is not. It is null on iOS, where rooting is not a property of the
+        firmware choice.
+
+        Pass the 'osbuild' of your chosen entry to 'create-device'. If you skip it, the
+        server picks a default build for the OS, and that default is not guaranteed to be
+        the rooted one.
+
+        A MATRIX assessment requires a rooted device. Filter for rooted: true before
+        creating a device you intend to assess. Rooting is a property of the firmware
+        build chosen at create time and cannot be added to a device afterwards, so
+        picking the wrong build means recreating the device.
       `,
       inputSchema: {
         device: z.string().describe('Device flavor (e.g. "ranchu", "iphone17a") or model (e.g. "iPhone18,4").'),
@@ -167,8 +153,8 @@ function filterSupportedDevices(type = 'ios', models: Model[]) {
 function mapFirmwaresForDevice(device: Model, firmwares: ModelFirmware[]) {
   return firmwares.map((firmware) => ({
     type: device.type,
-    os: firmware.version,
-    osbuild: firmware.buildId,
+    os: firmware.osVersion,
+    osbuild: firmware.osBuild,
     origFwPackageUrl: firmware.origUrl,
     filename: firmware.filename,
     url: firmware.url,
@@ -180,23 +166,23 @@ function mapFirmwaresForDevice(device: Model, firmwares: ModelFirmware[]) {
 /*
  * Whether a device built from this firmware is rooted.
  *
- * The API does report this (`rooted` on /v1/supported firmwares), but the v3 schema omits
- * the field, so the generated ModelFirmware type has no `rooted` and it is dropped before
- * it reaches us. It is derived here rather than left null because it is the only signal
- * that distinguishes the two builds each Android version publishes, and a caller choosing
- * blind gets an unrooted device on which MATRIX cannot run. Reading it off the type would
- * be preferable; add it to the schema and this helper goes away.
+ * The SDK's `rooted` wins whenever it is present, including an explicit false or null.
+ * Only when it is absent is the value derived, because it is the only signal that
+ * distinguishes the two builds each Android version publishes, and a caller choosing
+ * blind gets an unrooted device on which MATRIX cannot run. Note the generated
+ * deserializer turns a wire `null` into an absent field, so that also reaches the
+ * fallback.
  *
  * Android publishes "<rev> user" and "<rev> userdebug" per version; userdebug is the
  * rooted one, and the suffix appears in both the build id and the image filename.
  *
- * Returns null for iOS rather than false, matching what the API reports: iOS images carry
- * no rooting marker, and jailbreak state there is not a property of the firmware choice.
- * Reporting false would assert "this build is not rooted", which is a different and
- * unsupported claim from "rooting does not apply here". Verified against /v1/supported:
- * all 20 ranchu entries agree with the API's own `rooted` value.
+ * The fallback returns null for iOS rather than false, matching what the API reports:
+ * iOS images carry no rooting marker, and jailbreak state there is not a property of the
+ * firmware choice. Reporting false would assert "this build is not rooted", which is a
+ * different and unsupported claim from "rooting does not apply here".
  */
 function isRootedFirmware(device: Model, firmware: ModelFirmware): boolean | null {
+  if (firmware.rooted !== undefined) return firmware.rooted;
   if (device.type !== 'android') return null;
-  return /userdebug/i.test(`${firmware.buildId ?? ''} ${firmware.filename ?? ''}`);
+  return /userdebug/i.test(`${firmware.osBuild ?? ''} ${firmware.filename ?? ''}`);
 }
