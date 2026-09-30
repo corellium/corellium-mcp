@@ -907,34 +907,46 @@ describe('latest SDK request mapping', () => {
     });
   });
 
-  it('list-images filters by projectId', async () => {
+  it('list-images pages with limit/offset and filters by projectId', async () => {
     const page = { results: [], count: 0, total: 0, limit: 10, offset: 0, hasMore: false } satisfies SdkResult<
       Sdk['images']['list']
     >;
     sdkCall.mockResolvedValueOnce(page);
 
-    await callTool(registerListImagesTool, 'list-images', { project: 'p-1', limit: 10 });
+    await callTool(registerListImagesTool, 'list-images', { project: 'p-1', limit: 2, offset: 4 });
 
     const [method, request] = sdkCall.mock.calls[0];
     expect(method).toBe('client.images.list');
-    expect(request).toEqual({ projectId: 'p-1', limit: 10 });
+    expect(request).toEqual({ projectId: 'p-1', limit: 2, offset: 4 });
     const wire = await sendThroughSdk((client) => client.images.list(request), page);
-    expect(Object.fromEntries(wire.url.searchParams)).toEqual({ projectId: 'p-1', limit: '10' });
+    expect(Object.fromEntries(wire.url.searchParams)).toEqual({ projectId: 'p-1', limit: '2', offset: '4' });
+    expect(wire.url.searchParams.has('project')).toBe(false);
   });
 
-  it('list-interconnects filters by projectId and keeps the comma-separated protocol filter', async () => {
+  it('list-interconnects pages and keeps the comma-separated project and protocol filters', async () => {
     const page = { results: [], count: 0, total: 0, limit: 10, offset: 0, hasMore: false } satisfies SdkResult<
       Sdk['interconnects']['list']
     >;
     sdkCall.mockResolvedValueOnce(page);
 
-    await callTool(registerListInterconnectsTool, 'list-interconnects', { project: 'p-1', protocol: 'eth,uart' });
+    await callTool(registerListInterconnectsTool, 'list-interconnects', {
+      project: 'p1,p2',
+      protocol: 'eth,uart',
+      limit: 2,
+      offset: 4,
+    });
 
     const [method, request] = sdkCall.mock.calls[0];
     expect(method).toBe('client.interconnects.list');
-    expect(request).toEqual({ projectId: 'p-1', protocol: 'eth,uart' });
+    expect(request).toEqual({ projectId: 'p1,p2', protocol: 'eth,uart', limit: 2, offset: 4 });
     const wire = await sendThroughSdk((client) => client.interconnects.list(request), page);
-    expect(Object.fromEntries(wire.url.searchParams)).toEqual({ projectId: 'p-1', protocol: 'eth,uart' });
+    expect(Object.fromEntries(wire.url.searchParams)).toEqual({
+      projectId: 'p1,p2',
+      protocol: 'eth,uart',
+      limit: '2',
+      offset: '4',
+    });
+    expect(wire.url.searchParams.has('project')).toBe(false);
   });
 
   it('update-interconnect sends projectId and protocol without the removed id/status fields', async () => {
