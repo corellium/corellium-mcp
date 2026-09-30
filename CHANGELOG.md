@@ -39,6 +39,8 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- HTTP rate limits resolve client addresses only through explicitly configured `MCP_TRUSTED_PROXIES` IPs/CIDRs. The bundled local-proxy setup seeds `127.0.0.1,::1` for new deployments and overwrites incoming forwarding addresses; existing deployments must opt in explicitly. Direct untrusted peers cannot rotate forwarding headers to evade the limit.
+
 - An MCP session is now bound to the credential that initialized it: a request naming another user's `Mcp-Session-Id` is refused with `403` instead of driving, reading or terminating that session. Previously any valid token could operate any known session id.
 - HTTP mode never falls back to `CORELLIUM_API_KEY`: a tool call without a per-request credential fails rather than acting with a process-wide operator identity.
 - Coordinator requests no longer follow redirects: the caller's Bearer token would have been re-sent to whatever host a redirect named.

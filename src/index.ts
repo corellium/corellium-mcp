@@ -9,6 +9,7 @@ import {
   MCP_BIND_HOST,
   MCP_HTTP_MODE,
   MCP_PORT,
+  MCP_TRUSTED_PROXIES,
 } from './config';
 import * as tools from './tools';
 import { registerToolsWithRequestContext } from './utils/requestContext';
@@ -252,6 +253,7 @@ if (useHttp) {
     port: MCP_PORT,
     bindHost: MCP_BIND_HOST,
     allowedOrigins: MCP_ALLOWED_ORIGINS,
+    trustedProxies: MCP_TRUSTED_PROXIES,
   }).catch((err) => {
     console.error('Failed to start HTTP server:', err);
     process.exit(1);

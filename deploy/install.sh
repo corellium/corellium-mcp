@@ -78,6 +78,8 @@ if [ ! -f "$CONFIG_FILE" ]; then
 # Corellium MCP (HTTP mode) deployment settings. Credential-free by design:
 # every request carries the caller's own Corellium Bearer token.
 MCP_COORDINATOR_URL=http://127.0.0.1:1111
+# Trust only the controller-local reverse proxy, never arbitrary forwarding headers.
+MCP_TRUSTED_PROXIES=127.0.0.1,::1
 # Browser origins allowed to call /mcp directly, comma-separated. Non-browser
 # clients send no Origin and are unaffected. Example:
 # MCP_ALLOWED_ORIGINS=https://controller.example.com

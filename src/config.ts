@@ -14,6 +14,9 @@ export const MCP_BIND_HOST = process.env.MCP_BIND_HOST || '127.0.0.1';
 export const MCP_ALLOWED_ORIGINS = process.env.MCP_ALLOWED_ORIGINS
   ? process.env.MCP_ALLOWED_ORIGINS.split(',').map((s) => s.trim())
   : undefined;
+export const MCP_TRUSTED_PROXIES = process.env.MCP_TRUSTED_PROXIES?.split(',')
+  .map((proxy) => proxy.trim())
+  .filter(Boolean);
 
 // true (default) keeps TLS certificate verification on; set the env var to "0"
 // to accept a self-signed coordinator certificate. The relaxed setting is

@@ -12,10 +12,13 @@ export interface HttpServerOptions {
   port: number;
   bindHost?: string;
   allowedOrigins?: string[];
+  trustedProxies?: string[];
 }
 
 export interface HttpAppOptions {
   allowedOrigins?: string[];
+  /** Proxy IPs/CIDRs allowed to supply forwarded client addresses; none by default. */
+  trustedProxies?: string[];
   /** Overridable in tests; defaults to the coordinator-backed verifier. */
   verifier?: OAuthTokenVerifier;
 }
@@ -45,8 +48,9 @@ interface SessionEntry {
  * Each authenticated session gets its own transport and McpServer instance.
  */
 export function createHttpApp(createServer: () => McpServer, options: HttpAppOptions = {}): express.Express {
-  const { allowedOrigins, verifier = { verifyAccessToken } } = options;
+  const { allowedOrigins, trustedProxies, verifier = { verifyAccessToken } } = options;
   const app = express();
+  app.set('trust proxy', trustedProxies ?? false);
   app.use(express.json());
 
   // Turn body-parser JSON syntax errors into a JSON-RPC parse error rather than
@@ -240,8 +244,8 @@ export function createHttpApp(createServer: () => McpServer, options: HttpAppOpt
  * (loopback by default) for the reverse proxy in front of it to reach.
  */
 export async function startHttpServer(createServer: () => McpServer, options: HttpServerOptions): Promise<void> {
-  const { port, bindHost = '127.0.0.1', allowedOrigins } = options;
-  const app = createHttpApp(createServer, { allowedOrigins });
+  const { port, bindHost = '127.0.0.1', allowedOrigins, trustedProxies } = options;
+  const app = createHttpApp(createServer, { allowedOrigins, trustedProxies });
 
   await new Promise<void>((resolve, reject) => {
     const httpServer = app.listen(port, bindHost, () => {

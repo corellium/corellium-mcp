@@ -2,7 +2,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { OAuthTokenVerifier } from '@modelcontextprotocol/sdk/server/auth/provider.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHttpApp } from './http';
 
 const INITIALIZE = {
@@ -128,5 +128,82 @@ describe('HTTP transport session isolation', () => {
     const response = await fetch(`${base}/health`);
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ status: 'ok', sessions: 1 });
+  });
+});
+
+describe('HTTP transport proxy rate limits', () => {
+  let server: Server;
+  let base: string;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-09-30T12:00:00Z'));
+  });
+
+  afterEach(async () => {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    vi.useRealTimers();
+  });
+
+  async function start(trustedProxies?: string[]) {
+    const app = createHttpApp(() => new McpServer({ name: 'test-mcp', version: '0.0.0' }), {
+      verifier,
+      trustedProxies,
+    });
+    server = app.listen(0, '127.0.0.1');
+    await new Promise<void>((resolve) => server.once('listening', () => resolve()));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  }
+
+  async function anonymous(forwardedFor: string): Promise<number> {
+    const response = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': forwardedFor },
+      body: '{}',
+    });
+    await response.text();
+    return response.status;
+  }
+
+  it('isolates clients through trusted hops and ignores spoofed addresses before the nearest untrusted hop', async () => {
+    await start(['127.0.0.1', '192.0.2.254']);
+    for (let i = 0; i < 300; i++) {
+      expect(await anonymous('203.0.113.1, 198.51.100.10, 192.0.2.254')).toBe(401);
+    }
+    expect(await anonymous('203.0.113.2, 198.51.100.10, 192.0.2.254')).toBe(429);
+
+    const clientHeaders = { ...headers('token-b'), 'x-forwarded-for': '198.51.100.11, 192.0.2.254' };
+    const initialized = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: clientHeaders,
+      body: JSON.stringify(INITIALIZE),
+    });
+    expect(initialized.status).toBe(200);
+    const sessionId = initialized.headers.get('mcp-session-id');
+    await initialized.text();
+    expect(sessionId).toBeTruthy();
+    const sessionHeaders = { ...clientHeaders, 'mcp-session-id': sessionId as string };
+    const listed = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: sessionHeaders,
+      body: JSON.stringify(TOOLS_LIST),
+    });
+    expect(listed.status).toBe(200);
+    await listed.text();
+    const terminated = await fetch(`${base}/mcp`, { method: 'DELETE', headers: sessionHeaders });
+    expect(terminated.status).toBe(200);
+    await terminated.text();
+  });
+
+  it.each([
+    ['no configured proxy', undefined],
+    ['an untrusted socket peer', ['192.0.2.254']],
+  ] as const)('ignores forged forwarding headers with %s', async (_label, trustedProxies) => {
+    await start(trustedProxies ? [...trustedProxies] : undefined);
+    for (let i = 0; i < 300; i++) {
+      expect(await anonymous(`198.51.100.${i % 250}, 192.0.2.254`)).toBe(401);
+    }
+    expect(await anonymous('203.0.113.99, 192.0.2.254')).toBe(429);
   });
 });

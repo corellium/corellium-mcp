@@ -107,6 +107,7 @@ All configuration is via environment variables.
 | `MCP_BIND_HOST` | No | `127.0.0.1` | Interface to bind in HTTP mode. Set `0.0.0.0` only behind a reverse proxy or container ingress |
 | `MCP_COORDINATOR_URL` | No | `CORELLIUM_API_HOST`, else `http://localhost:1111` | Corellium coordinator URL in HTTP mode. Used for **both** the per-request token validation and every tool's API calls, so a token can never be validated against one host and then spent against another. The `localhost:1111` fallback applies only to controller-hosted deployments. Redirects from this URL are refused rather than followed |
 | `MCP_ALLOWED_ORIGINS` | No | — | Comma-separated list of allowed browser origins for HTTP mode. Requests carrying an `Origin` header not on this list are rejected (DNS-rebinding protection); non-browser clients are unaffected |
+| `MCP_TRUSTED_PROXIES` | No | None | Comma-separated reverse-proxy IP addresses/CIDRs trusted for forwarded client addresses. Set only addresses belonging to your proxy, e.g. `127.0.0.1,::1` for the controller-local proxy. Untrusted peers' forwarding headers are ignored |
 | `MCP_TLS_REJECT_UNAUTHORIZED` | No | (verification on) | Set to `0` to accept a self-signed coordinator certificate. Scoped to Corellium/coordinator requests only. **Do not set in production** — it disables certificate verification for those calls |
 
 > **Security note:** Never commit API keys. Use a `.env` file (excluded from version control) or a secrets manager.
@@ -498,13 +499,15 @@ It never copies or writes an `.npmrc`: registry credentials stay out of the depl
 
 The service binds `127.0.0.1:3100`. Route `/mcp` (and `/health`) to it from the controller's front proxy — nginx or HAProxy. A HAProxy snippet is provided in `deploy/haproxy-snippet.cfg`; it sets a 300-second server timeout to support SSE streaming connections.
 
+Set `MCP_TRUSTED_PROXIES=127.0.0.1,::1` for this local proxy. The installer seeds this setting only for new environment files; add it explicitly to existing deployments. Without a trusted proxy list, forwarded headers are ignored and requests through a proxy share its 300-request/minute bucket. With the list, Express walks the socket address and `X-Forwarded-For` chain from right to left, stopping at the nearest untrusted address. Trust only actual proxy addresses, not client networks or a blanket hop count. At the public edge, overwrite client-supplied `X-Forwarded-For` as shown below; for nginx, use `proxy_set_header X-Forwarded-For $remote_addr`. Do not expose the backend listener to untrusted peers that can connect from an address on the trusted list.
+
 ```haproxy
 acl is_mcp path_beg /mcp
 use_backend corellium_mcp if is_mcp
 
 backend corellium_mcp
     option http-server-close
-    option forwardfor
+    http-request set-header X-Forwarded-For %[src]
     timeout connect 5s
     timeout server 300s
     server mcp_local 127.0.0.1:3100 check
@@ -521,6 +524,7 @@ The unit fixes `NODE_ENV`; every other setting comes from `/etc/corellium/corell
 | `MCP_BIND_HOST` | `127.0.0.1` (server default; the listener is loopback-only unless deliberately widened) |
 | `MCP_COORDINATOR_URL` | Coordinator URL, e.g. `http://127.0.0.1:1111` on a controller, or `https://<host>` with `NODE_EXTRA_CA_CERTS` for a private CA |
 | `MCP_ALLOWED_ORIGINS` | Comma-separated browser origins allowed to call `/mcp` directly (optional; non-browser clients send no `Origin`) |
+| `MCP_TRUSTED_PROXIES` | `127.0.0.1,::1` for the bundled controller-local reverse proxy; otherwise list only the actual proxy IPs/CIDRs. No proxy is trusted by default |
 | `CORELLIUM_API_KEY` / `CORELLIUM_API_HOST` | **Not used and not wanted in HTTP mode.** Each request's Bearer token is validated against the coordinator and used for that request's API calls; there is no process-wide credential to fall back to |
 
 ---
