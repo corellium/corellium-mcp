@@ -1,5 +1,16 @@
-import { ResponseError } from '@corellium/sdk';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  AssessmentFormat,
+  Configuration,
+  CorelliumClient,
+  FetchError,
+  type ModelFirmware,
+  ResponseError,
+} from '@corellium/sdk';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
 // Capture registered tool handlers by name instead of standing up a real MCP server.
 type ToolHandler = (
@@ -39,29 +50,55 @@ vi.mock('../utils/getClientFromExtra', () => ({
 // New-tool coverage (one representative per area added in the v3 SDK migration)
 import { registerStartContainerAppTool } from './agentContainers';
 import { registerRunFridaTool } from './agentFrida';
-import { registerShutdownDeviceTool } from './agentSystem';
+import { registerInstallOpenGappsTool, registerShutdownDeviceTool } from './agentSystem';
 import { registerCreateAssessmentTool } from './createAssessment';
 import { registerCreateDeviceTool } from './createDevice';
+import { registerCreateImageTool } from './createImage';
 import { registerDeleteDeviceTool } from './deleteDevice';
 import { registerDeleteSnapshotTool } from './deleteSnapshot';
+import { registerDownloadMatrixTestResultsTool } from './downloadMatrixTestResults';
 import { registerDownloadPcapTool } from './downloadPcap';
 import { registerGetDeviceTool } from './getDevice';
+import { registerGetDeviceStatusTool } from './getDeviceStatus';
 import { registerCreateHookTool } from './hooks';
-import { registerDeleteImageTool } from './imagesExtra';
+import { registerDeleteImageTool, registerInstallFirmwareTool, registerListImagesTool } from './imagesExtra';
 import { registerInstallProfileTool } from './installProfile';
-import { registerAttachInterfaceTool } from './instancesExtra';
-import { registerCreateInterconnectTool } from './interconnects';
+import {
+  registerAttachInterfaceTool,
+  registerClearPanicsTool,
+  registerDetachInterfaceTool,
+  registerMediaPlayTool,
+  registerMediaStopTool,
+  registerRestoreBackupTool,
+  registerSetDeviceStateTool,
+  registerStartNetdumpTool,
+  registerStopNetdumpTool,
+  registerUpgradeDeviceTool,
+} from './instancesExtra';
+import {
+  registerCreateInterconnectTool,
+  registerListInterconnectsTool,
+  registerUpdateInterconnectTool,
+} from './interconnects';
+import { registerListAppsTool } from './listApps';
 import { registerListAssessmentsTool } from './listAssessments';
 import { registerListDevicesTool } from './listDevices';
 import { registerListProjectsTool } from './listProjects';
 import { registerListSnapshotsTool } from './listSnapshots';
-import { registerListSupportedFirmwaresTool } from './listSupported';
+import { registerListSupportedDevicesTool, registerListSupportedFirmwaresTool } from './listSupported';
 import { registerGetAssessmentTool } from './matrixAssessments';
-import { registerCreateProjectKeyTool } from './projectsExtra';
-import { registerStartRamDumpTool } from './ramDump';
+import { registerCreateProjectKeyTool, registerPatchProjectSettingsTool } from './projectsExtra';
+import { registerClearRamDumpTool, registerPreauthorizeRamDumpTool, registerStartRamDumpTool } from './ramDump';
+import { registerRotateDeviceTool } from './rotateDevice';
+import { registerRunAppTool } from './runApp';
+import { registerSendInputTool } from './sendInput';
+import { registerSendMessageTool } from './sendMessage';
 import { registerSetGpioTool } from './setGpio';
-import { registerShareSnapshotTool } from './snapshotsExtra';
+import { registerSetPeripheralsTool } from './setPeripherals';
+import { registerDeleteSnapshotPermissionsTool, registerShareSnapshotTool } from './snapshotsExtra';
+import { registerStartAssessmentMonitoringTool } from './startAssessmentMonitoring';
 import { registerStartDeviceTool } from './startDevice';
+import { registerUnlockDeviceTool } from './unlockDevice';
 import { registerUploadFileTool } from './uploadFile';
 
 beforeEach(() => {
@@ -71,6 +108,53 @@ beforeEach(() => {
   httpMode = false;
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
+
+// Couple fixtures to the SDK's own method signatures: the client proxy above is untyped,
+// so without this an SDK upgrade that renames a request field or turns a result into
+// `void` would keep passing against invented shapes.
+type SdkMethod = (...args: never[]) => Promise<unknown>;
+type SdkRequest<M extends SdkMethod> = Parameters<M>[0];
+type SdkResult<M extends SdkMethod> = Awaited<ReturnType<M>>;
+type Sdk = CorelliumClient;
+
+async function callTool(register: (server: never) => void, tool: string, args: Record<string, unknown>) {
+  register(fakeServer);
+  const handler = registered.get(tool);
+  if (!handler) throw new Error(`Missing handler for ${tool}`);
+  return handler(args, {});
+}
+
+// Replays a captured SDK request through the real generated client with a local fake
+// fetch (never the network), so assertions see the serialized wire request rather than
+// the mock's arguments. A response body makes the fake answer JSON; otherwise 204.
+async function sendThroughSdk(send: (client: Sdk) => Promise<unknown>, responseBody?: unknown) {
+  const fetchApi = vi.fn<typeof fetch>(async () =>
+    responseBody === undefined
+      ? new Response(null, { status: 204 })
+      : new Response(JSON.stringify(responseBody), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+  );
+  await send(new CorelliumClient(new Configuration({ basePath: 'http://sdk.invalid/api', fetchApi })));
+  expect(fetchApi).toHaveBeenCalledTimes(1);
+  const [input, init] = fetchApi.mock.calls[0];
+  return {
+    url: new URL(String(input)),
+    method: init?.method,
+    body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+  };
+}
+
+const interconnectFixture = {
+  id: 'ic-1',
+  name: 'ic',
+  type: 'hub',
+  projectId: 'p-1',
+  protocol: 'eth',
+  status: 'detached',
+  instanceCount: 1,
+  interfaces: [{ deviceId: 'd-1', interfaceId: 'if-1' }],
+  createdAt: new Date('2026-09-29T00:00:00.000Z'),
+  updatedAt: new Date('2026-09-29T00:00:00.000Z'),
+} satisfies SdkResult<Sdk['interconnects']['create']>;
 
 interface Case {
   register: (server: never) => void;
@@ -170,7 +254,7 @@ const cases: Case[] = [
     tool: 'create-interconnect',
     args: {
       name: 'ic',
-      protocol: 'ethernet',
+      protocol: 'eth',
       project: 'p-1',
       type: 'hub',
       interfaces: [{ deviceId: 'd-1', interfaceId: 'if-1' }],
@@ -178,20 +262,12 @@ const cases: Case[] = [
     expectedMethod: 'client.interconnects.create',
     expectedParams: {
       name: 'ic',
-      protocol: 'ethernet',
-      project: 'p-1',
+      protocol: 'eth',
+      projectId: 'p-1',
       type: 'hub',
       interfaces: [{ deviceId: 'd-1', interfaceId: 'if-1' }],
-    },
-    resolves: { id: 'ic-1' },
-  },
-  {
-    register: registerStartRamDumpTool,
-    tool: 'start-ram-dump',
-    args: { instanceId: 'i-r' },
-    expectedMethod: 'client.ramDump.start',
-    expectedParams: { instanceId: 'i-r' },
-    resolves: { id: 'rd-1' },
+    } satisfies SdkRequest<Sdk['interconnects']['create']>,
+    resolves: interconnectFixture,
   },
   {
     register: registerRunFridaTool,
@@ -224,14 +300,6 @@ const cases: Case[] = [
     expectedMethod: 'client.matrix.assessments.get',
     expectedParams: { instanceId: 'i-a', assessmentId: 'a-1' },
     resolves: { id: 'a-1', status: 'new' },
-  },
-  {
-    register: registerAttachInterfaceTool,
-    tool: 'attach-interface',
-    args: { instanceId: 'i-n', interfaceId: 'if-1', interconnectId: 'ic-1' },
-    expectedMethod: 'client.instances.attachInterface',
-    expectedParams: { instanceId: 'i-n', interfaceId: 'if-1', interconnectId: 'ic-1' },
-    resolves: { ok: true },
   },
   {
     register: registerShareSnapshotTool,
@@ -276,7 +344,10 @@ describe.each(cases)('$tool', ({ register, tool, args, expectedMethod, expectedP
       expect(params).toMatchObject(expectedParams);
     }
     expect(result.isError).toBeUndefined();
+    expect(result.content).toHaveLength(1);
     expect(result.content[0].type).toBe('text');
+    expect(typeof result.content[0].text).toBe('string');
+    expect(() => JSON.parse(result.content[0].text ?? '')).not.toThrow();
   });
 
   it('maps API failures to isError content', async () => {
@@ -290,9 +361,217 @@ describe.each(cases)('$tool', ({ register, tool, args, expectedMethod, expectedP
 
     const result = await handler(args, {});
 
+    expect(sdkCall).toHaveBeenCalledTimes(1);
     expect(result.isError).toBe(true);
     const payload = JSON.parse(result.content[0].text ?? '');
     expect(payload.status).toBe(403);
+    expect(payload.details).toEqual({ error: 'denied' });
+  });
+});
+
+// Direct void forwarders: the SDK resolves `undefined` once the API accepts the request
+// (HTTP 202/204). Each must answer with the literal acknowledgement — no invented dump ID,
+// URL, size or completion, and never isError. `resolves` is typed against the SDK method
+// so a fixture cannot invent a response body the SDK never returns.
+interface VoidCase {
+  register: (server: never) => void;
+  tool: string;
+  args: Record<string, unknown>;
+  expectedMethod: string;
+  expectedParams: Record<string, unknown>;
+  resolves: undefined;
+}
+
+const voidCases: VoidCase[] = [
+  {
+    register: registerStartRamDumpTool,
+    tool: 'start-ram-dump',
+    args: { instanceId: 'i-r' },
+    expectedMethod: 'client.ramDump.start',
+    expectedParams: { instanceId: 'i-r' } satisfies SdkRequest<Sdk['ramDump']['start']>,
+    resolves: undefined satisfies SdkResult<Sdk['ramDump']['start']>,
+  },
+  {
+    register: registerAttachInterfaceTool,
+    tool: 'attach-interface',
+    args: { instanceId: 'i-n', interfaceId: 'if-1', interconnectId: 'ic-1' },
+    expectedMethod: 'client.instances.attachInterface',
+    expectedParams: { instanceId: 'i-n', interfaceId: 'if-1', interconnectId: 'ic-1' } satisfies SdkRequest<
+      Sdk['instances']['attachInterface']
+    >,
+    resolves: undefined satisfies SdkResult<Sdk['instances']['attachInterface']>,
+  },
+  {
+    register: registerDetachInterfaceTool,
+    tool: 'detach-interface',
+    args: { instanceId: 'i-n', interfaceId: 'if-1', interconnectId: 'ic-1' },
+    expectedMethod: 'client.instances.detachInterface',
+    expectedParams: { instanceId: 'i-n', interfaceId: 'if-1', interconnectId: 'ic-1' } satisfies SdkRequest<
+      Sdk['instances']['detachInterface']
+    >,
+    resolves: undefined satisfies SdkResult<Sdk['instances']['detachInterface']>,
+  },
+  {
+    register: registerClearPanicsTool,
+    tool: 'clear-panics',
+    args: { instanceId: 'i-p' },
+    expectedMethod: 'client.instances.clearPanics',
+    expectedParams: { instanceId: 'i-p' } satisfies SdkRequest<Sdk['instances']['clearPanics']>,
+    resolves: undefined satisfies SdkResult<Sdk['instances']['clearPanics']>,
+  },
+  {
+    register: registerMediaPlayTool,
+    tool: 'media-play',
+    args: { instanceId: 'i-m', imageId: 'img-1' },
+    expectedMethod: 'client.instances.mediaPlay',
+    expectedParams: { instanceId: 'i-m', mediaPlayBody: { imageId: 'img-1' } } satisfies SdkRequest<
+      Sdk['instances']['mediaPlay']
+    >,
+    resolves: undefined satisfies SdkResult<Sdk['instances']['mediaPlay']>,
+  },
+  {
+    register: registerMediaStopTool,
+    tool: 'media-stop',
+    args: { instanceId: 'i-m' },
+    expectedMethod: 'client.instances.mediaStop',
+    expectedParams: { instanceId: 'i-m' } satisfies SdkRequest<Sdk['instances']['mediaStop']>,
+    resolves: undefined satisfies SdkResult<Sdk['instances']['mediaStop']>,
+  },
+  {
+    register: registerRestoreBackupTool,
+    tool: 'restore-backup',
+    args: { instanceId: 'i-b', password: 'test-only' },
+    expectedMethod: 'client.instances.restoreBackup',
+    expectedParams: { instanceId: 'i-b', password: 'test-only' } satisfies SdkRequest<
+      Sdk['instances']['restoreBackup']
+    >,
+    resolves: undefined satisfies SdkResult<Sdk['instances']['restoreBackup']>,
+  },
+  {
+    register: registerSetDeviceStateTool,
+    tool: 'set-device-state',
+    args: { instanceId: 'i-s', state: 'on' },
+    expectedMethod: 'client.instances.setState',
+    expectedParams: { instanceId: 'i-s', state: 'on' } satisfies SdkRequest<Sdk['instances']['setState']>,
+    resolves: undefined satisfies SdkResult<Sdk['instances']['setState']>,
+  },
+  {
+    register: registerStartNetdumpTool,
+    tool: 'start-netdump',
+    args: { instanceId: 'i-n', protocols: ['tcp'] },
+    expectedMethod: 'client.instances.startNetdump',
+    expectedParams: { instanceId: 'i-n', protocols: ['tcp'] } satisfies SdkRequest<Sdk['instances']['startNetdump']>,
+    resolves: undefined satisfies SdkResult<Sdk['instances']['startNetdump']>,
+  },
+  {
+    register: registerStopNetdumpTool,
+    tool: 'stop-netdump',
+    args: { instanceId: 'i-n' },
+    expectedMethod: 'client.instances.stopNetdump',
+    expectedParams: { instanceId: 'i-n' } satisfies SdkRequest<Sdk['instances']['stopNetdump']>,
+    resolves: undefined satisfies SdkResult<Sdk['instances']['stopNetdump']>,
+  },
+  {
+    register: registerPatchProjectSettingsTool,
+    tool: 'patch-project-settings',
+    args: { projectId: 'p-1', internetAccess: false },
+    expectedMethod: 'client.projects.patchSettings',
+    expectedParams: { projectId: 'p-1', internetAccess: false } satisfies SdkRequest<Sdk['projects']['patchSettings']>,
+    resolves: undefined satisfies SdkResult<Sdk['projects']['patchSettings']>,
+  },
+];
+
+describe.each(voidCases)(
+  '$tool (void SDK result)',
+  ({ register, tool, args, expectedMethod, expectedParams, resolves }) => {
+    it('acknowledges the accepted request once without inventing a result', async () => {
+      sdkCall.mockResolvedValueOnce(resolves);
+
+      const result = await callTool(register, tool, args);
+
+      expect(sdkCall).toHaveBeenCalledTimes(1);
+      expect(sdkCall).toHaveBeenCalledWith(expectedMethod, expectedParams);
+      expect(result.isError).toBeUndefined();
+      expect(result.content).toEqual([{ type: 'text', text: '{"success":true}' }]);
+    });
+
+    it('reports an HTTP rejection with its status and body, not success', async () => {
+      sdkCall.mockRejectedValueOnce(
+        new ResponseError(new Response('{"error":"denied"}', { status: 403, statusText: 'Forbidden' })),
+      );
+
+      const result = await callTool(register, tool, args);
+
+      expect(sdkCall).toHaveBeenCalledTimes(1);
+      expect(result.isError).toBe(true);
+      expect(JSON.parse(result.content[0].text ?? '')).toEqual({
+        error: 'HTTP 403 Forbidden',
+        status: 403,
+        details: { error: 'denied' },
+      });
+    });
+
+    it('reports a network failure once, without retrying', async () => {
+      sdkCall.mockRejectedValueOnce(new FetchError(new Error('connect ECONNREFUSED 127.0.0.1:443'), 'fetch failed'));
+
+      const result = await callTool(register, tool, args);
+
+      expect(sdkCall).toHaveBeenCalledTimes(1);
+      expect(result.isError).toBe(true);
+      expect(JSON.parse(result.content[0].text ?? '').error).toContain('ECONNREFUSED');
+    });
+  },
+);
+
+describe('acknowledgements that were already explicit, and data-bearing results', () => {
+  it.each([
+    {
+      register: registerClearRamDumpTool,
+      tool: 'clear-ram-dump',
+      args: { instanceId: 'i-r' },
+      expectedMethod: 'client.ramDump.clear',
+      expectedParams: { instanceId: 'i-r' } satisfies SdkRequest<Sdk['ramDump']['clear']>,
+      resolves: undefined satisfies SdkResult<Sdk['ramDump']['clear']>,
+      returns: { success: true, message: 'RAM dump cleared successfully' },
+    },
+    {
+      register: registerDeleteSnapshotPermissionsTool,
+      tool: 'delete-snapshot-permissions',
+      args: { snapshotId: 's-1', members: ['u-1'] },
+      expectedMethod: 'client.snapshots.deletePermissions',
+      expectedParams: { snapshotId: 's-1', members: ['u-1'] } satisfies SdkRequest<
+        Sdk['snapshots']['deletePermissions']
+      >,
+      resolves: undefined satisfies SdkResult<Sdk['snapshots']['deletePermissions']>,
+      returns: { success: true, message: 'Snapshot permissions deleted successfully' },
+    },
+    {
+      register: registerPreauthorizeRamDumpTool,
+      tool: 'preauthorize-ram-dump',
+      args: { instanceId: 'i-r' },
+      expectedMethod: 'client.ramDump.preauthorize',
+      expectedParams: { instanceId: 'i-r' } satisfies SdkRequest<Sdk['ramDump']['preauthorize']>,
+      resolves: { token: 't-1' } satisfies SdkResult<Sdk['ramDump']['preauthorize']>,
+      returns: { token: 't-1' },
+    },
+  ])('$tool', async ({ register, tool, args, expectedMethod, expectedParams, resolves, returns }) => {
+    sdkCall.mockResolvedValueOnce(resolves);
+
+    const result = await callTool(register, tool, args);
+
+    expect(sdkCall).toHaveBeenCalledTimes(1);
+    expect(sdkCall).toHaveBeenCalledWith(expectedMethod, expectedParams);
+    expect(result.isError).toBeUndefined();
+    expect(result.content).toHaveLength(1);
+    expect(JSON.parse(result.content[0].text ?? '')).toEqual(returns);
+  });
+
+  it('start-ram-dump describes acceptance, not completion or a progress probe', () => {
+    registerStartRamDumpTool(fakeServer);
+    const description = String(registeredMeta.get('start-ram-dump')?.description);
+    expect(description).toContain('the request was accepted');
+    expect(description).toContain('does not mean the dump has finished or is ready to download');
+    expect(description).toContain('Do not call this again to check progress');
   });
 });
 
@@ -308,6 +587,23 @@ describe('tool annotations', () => {
     const annotations = registeredMeta.get('delete-device')?.annotations as Record<string, unknown>;
     expect(annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, openWorldHint: false });
   });
+
+  it('marks install-opengapps as not open-world and keeps its verification inputs', () => {
+    registerInstallOpenGappsTool(fakeServer);
+    const meta = registeredMeta.get('install-opengapps');
+    expect(meta?.annotations).toEqual({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    });
+    expect(Object.keys(meta?.inputSchema as Record<string, unknown>)).toEqual([
+      'instanceId',
+      'url',
+      'hash',
+      'fingerprint',
+    ]);
+  });
 });
 
 // Regression: list-supported-firmwares must resolve the argument by flavor
@@ -321,8 +617,8 @@ describe('list-supported-firmwares device resolution', () => {
       { flavor: 'iphone17a', model: 'iPhone18,4', type: 'ios' },
     ]);
     sdkCall.mockResolvedValueOnce([
-      { version: '18.0', buildId: 'b1', origUrl: 'u', filename: 'f', url: 'u', releaseDate: null },
-    ]);
+      { osVersion: '18.0', osBuild: 'b1', origUrl: 'u', filename: 'f', url: 'u', releaseDate: null },
+    ] satisfies ModelFirmware[]);
 
     registerListSupportedFirmwaresTool(fakeServer);
     const handler = registered.get('list-supported-firmwares');
@@ -343,8 +639,8 @@ describe('list-supported-firmwares device resolution', () => {
       { flavor: 'ranchu', model: 'ranchu', type: 'android' },
     ]);
     sdkCall.mockResolvedValueOnce([
-      { version: '14.0.0', buildId: 'r75', origUrl: 'u', filename: 'f', url: 'u', releaseDate: null },
-    ]);
+      { osVersion: '14.0.0', osBuild: 'r75', origUrl: 'u', filename: 'f', url: 'u', releaseDate: null },
+    ] satisfies ModelFirmware[]);
 
     registerListSupportedFirmwaresTool(fakeServer);
     const handler = registered.get('list-supported-firmwares');
@@ -357,17 +653,14 @@ describe('list-supported-firmwares device resolution', () => {
     expect(getSoftwareCall?.[1]).toEqual({ model: 'ranchu' });
   });
 
-  it('reports rooted per Android build so a MATRIX-capable firmware can be chosen', async () => {
-    // The API reports `rooted` on /v1/supported, but the v3 schema omits it, so the
-    // generated ModelFirmware type drops it and the tool used to return a hardcoded null
-    // for every entry. That hid the only signal distinguishing the two builds each Android
-    // version publishes, and a caller choosing blind gets an unrooted device on which a
-    // MATRIX assessment fails after monitoring starts, with nothing naming the cause.
+  it('reports rooted as null when the SDK omits it, without guessing from the build name', async () => {
+    // The API's rooted value is the only authority. A build or filename that reads
+    // "userdebug" is not evidence of rooting, so an absent value stays "no value".
     sdkCall.mockResolvedValueOnce([{ flavor: 'google-pixel-3', model: 'ranchu', type: 'android' }]);
     sdkCall.mockResolvedValueOnce([
-      { version: '10.0.0', buildId: 'r47 user', filename: 'ranchu-10.0.0-r47-user.coreimg' },
-      { version: '10.0.0', buildId: 'r47 userdebug', filename: 'ranchu-10.0.0-r47-userdebug.coreimg' },
-    ]);
+      { osVersion: '10.0.0', osBuild: 'r47 user', filename: 'ranchu-10.0.0-r47-user.coreimg' },
+      { osVersion: '10.0.0', osBuild: 'r47 userdebug', filename: 'ranchu-10.0.0-r47-userdebug.coreimg' },
+    ] satisfies ModelFirmware[]);
 
     registerListSupportedFirmwaresTool(fakeServer);
     const handler = registered.get('list-supported-firmwares');
@@ -377,16 +670,40 @@ describe('list-supported-firmwares device resolution', () => {
 
     const firmwares = JSON.parse(result.content[0].text ?? '');
     expect(firmwares.map((f: { osbuild: string; rooted: boolean | null }) => [f.osbuild, f.rooted])).toEqual([
-      ['r47 user', false],
-      ['r47 userdebug', true],
+      ['r47 user', null],
+      ['r47 userdebug', null],
     ]);
+  });
+
+  it('reports an explicit SDK rooted value unchanged, whatever the build is named', async () => {
+    sdkCall.mockResolvedValueOnce([{ flavor: 'google-pixel-4', model: 'ranchu', type: 'android' }]);
+    sdkCall.mockResolvedValueOnce([
+      {
+        osVersion: '10.0.0',
+        osBuild: 'r47-userdebug',
+        filename: 'ranchu-10.0.0-r47-userdebug.coreimg',
+        rooted: false,
+      },
+      { osVersion: '10.0.0', osBuild: 'r47-user', filename: 'ranchu-10.0.0-r47-user.coreimg', rooted: true },
+      { osVersion: '10.0.0', osBuild: 'r48-userdebug', filename: 'ranchu-10.0.0-r48-userdebug.coreimg', rooted: null },
+    ] satisfies ModelFirmware[]);
+
+    const result = await callTool(registerListSupportedFirmwaresTool, 'list-supported-firmwares', {
+      device: 'google-pixel-4',
+    });
+
+    const firmwares = JSON.parse(result.content[0].text ?? '');
+    expect(firmwares[0]).toMatchObject({ os: '10.0.0', osbuild: 'r47-userdebug', rooted: false });
+    expect(firmwares.map((f: { rooted: boolean | null }) => f.rooted)).toEqual([false, true, null]);
   });
 
   it('reports rooted as null on iOS rather than asserting false', async () => {
     // Matches what the API returns for iOS. `false` would claim "this build is not
     // rooted", a different and unsupported claim from "rooting does not apply here".
     sdkCall.mockResolvedValueOnce([{ flavor: 'iphone12', model: 'iPhone13,2', type: 'ios' }]);
-    sdkCall.mockResolvedValueOnce([{ version: '18.0', buildId: '22A3354', filename: 'iPhone13,2_18.0.ipsw' }]);
+    sdkCall.mockResolvedValueOnce([
+      { osVersion: '18.0', osBuild: '22A3354', filename: 'iPhone13,2_18.0.ipsw' },
+    ] satisfies ModelFirmware[]);
 
     registerListSupportedFirmwaresTool(fakeServer);
     const handler = registered.get('list-supported-firmwares');
@@ -400,8 +717,8 @@ describe('list-supported-firmwares device resolution', () => {
   it('returns iOS firmwares without a hardcoded build-id allowlist', async () => {
     sdkCall.mockResolvedValueOnce([{ flavor: 'iphone17a', model: 'iPhone18,4', type: 'ios' }]);
     sdkCall.mockResolvedValueOnce([
-      { version: '18.0', buildId: 'ZZZZZ', origUrl: 'u', filename: 'f', url: 'u', releaseDate: null },
-    ]);
+      { osVersion: '18.0', osBuild: 'ZZZZZ', origUrl: 'u', filename: 'f', url: 'u', releaseDate: null },
+    ] satisfies ModelFirmware[]);
 
     registerListSupportedFirmwaresTool(fakeServer);
     const handler = registered.get('list-supported-firmwares');
@@ -439,47 +756,45 @@ describe('filesystem tools gated in HTTP mode', () => {
 });
 
 describe('create-device rooting and dynamic-hardware fields', () => {
-  // `patches` and `bootOptions.cores`/`ram` are honored by POST /v3/instances but absent
-  // from the v3 schema, so the generated SDK type does not admit them and they are
-  // attached explicitly. Proven necessary by A/B on a live tenant, read from MAST's own
-  // stack trace: a "userdebug" osbuild with NO patches failed the root check at
-  // mast.mjs:197 ("Device is non-rooted"); adding "jailbroken" passed it and execution
-  // reached mast.mjs:205. These assertions exist so a type-driven cleanup cannot quietly
-  // drop them again.
-  it('sends patches space-delimited and folds cores/ram into bootOptions', async () => {
-    sdkCall.mockResolvedValueOnce({ id: 'i1', state: 'creating' });
+  // POST /v3/instances takes `patches` as the string array the v3 schema declares; the
+  // Coordinator normalizes it to stored text itself. cores/ram ride inside bootOptions.
+  // These assertions replay the request through the generated serializer so neither a
+  // type-driven cleanup nor an SDK upgrade can quietly drop them.
+  it('maps project/os to projectId/osVersion and keeps patches and cores/ram on the wire', async () => {
+    const created = { id: 'i-new', state: 'creating' } satisfies SdkResult<Sdk['instances']['create']>;
+    sdkCall.mockResolvedValueOnce(created);
 
-    registerCreateDeviceTool(fakeServer);
-    const handler = registered.get('create-device');
-    expect(handler).toBeDefined();
-    if (!handler) throw new Error('Missing create-device handler');
-    const result = await handler(
-      {
-        project: 'p1',
-        name: 'crr-test',
-        flavor: 'ranchu',
-        os: '11.0.0',
-        osbuild: 'r25 userdebug',
-        patches: ['jailbroken'],
-        cores: 4,
-        ram: 4096,
-      },
-      {},
-    );
-
-    expect(result.isError).toBeUndefined();
-    const createCall = sdkCall.mock.calls.find(([m]) => m === 'client.instances.create');
-    expect(createCall?.[1]).toEqual({
-      project: 'p1',
-      name: 'crr-test',
+    const result = await callTool(registerCreateDeviceTool, 'create-device', {
+      project: 'p-1',
+      name: 'demo',
       flavor: 'ranchu',
       os: '11.0.0',
-      osBuild: 'r25 userdebug',
-      // A string, not the array the v3 schema declares: the coordinator parses it with
-      // split(' '), so an array yields a device with no patches.
-      patches: 'jailbroken',
-      bootOptions: { cores: 4, ram: 4096 },
+      osbuild: 'r25 userdebug',
+      patches: ['jailbroken'],
+      cores: 4,
+      ram: 4096,
     });
+
+    expect(result.isError).toBeUndefined();
+    expect(JSON.parse(result.content[0].text ?? '')).toEqual(created);
+    expect(sdkCall).toHaveBeenCalledTimes(1);
+    const [method, request] = sdkCall.mock.calls[0];
+    expect(method).toBe('client.instances.create');
+    const expectedWire = {
+      projectId: 'p-1',
+      name: 'demo',
+      flavor: 'ranchu',
+      osVersion: '11.0.0',
+      osBuild: 'r25 userdebug',
+      patches: ['jailbroken'],
+      bootOptions: { cores: 4, ram: 4096 },
+    };
+    expect(request).toEqual(expectedWire);
+
+    const wire = await sendThroughSdk((client) => client.instances.create(request), created);
+    expect(wire.method).toBe('POST');
+    expect(wire.url.pathname).toBe('/api/v3/instances');
+    expect(wire.body).toEqual(expectedWire);
   });
 
   it('omits patches and bootOptions entirely when not requested', async () => {
@@ -495,5 +810,455 @@ describe('create-device rooting and dynamic-hardware fields', () => {
     // override a server-side default.
     expect(createCall?.[1]).not.toHaveProperty('patches');
     expect(createCall?.[1]).not.toHaveProperty('bootOptions');
+  });
+});
+
+// @corellium/sdk 1.0.0-dev.366 renamed and restructured several request bodies. The MCP
+// inputs keep their names; these checks pin the mapping onto the SDK's fields and, where
+// a field could be lost in serialization, replay the request through the generated client.
+describe('latest SDK request mapping', () => {
+  it('media-play sends a URL source as mediaPlayBody.url', async () => {
+    sdkCall.mockResolvedValueOnce(undefined satisfies SdkResult<Sdk['instances']['mediaPlay']>);
+
+    const result = await callTool(registerMediaPlayTool, 'media-play', {
+      instanceId: 'i-m',
+      url: 'https://example.invalid/media',
+    });
+
+    expect(result.content).toEqual([{ type: 'text', text: '{"success":true}' }]);
+    expect(sdkCall).toHaveBeenCalledTimes(1);
+    const [method, request] = sdkCall.mock.calls[0];
+    expect(method).toBe('client.instances.mediaPlay');
+    expect(request).toEqual({ instanceId: 'i-m', mediaPlayBody: { url: 'https://example.invalid/media' } });
+    const wire = await sendThroughSdk((client) => client.instances.mediaPlay(request));
+    expect(wire.url.pathname).toBe('/api/v3/instances/i-m/media/play');
+    expect(wire.body).toEqual({ url: 'https://example.invalid/media' });
+  });
+
+  it.each([
+    ['both an imageId and a url', { instanceId: 'i-m', imageId: 'img-1', url: 'https://example.invalid/media' }],
+    ['neither an imageId nor a url', { instanceId: 'i-m' }],
+  ])('media-play rejects %s before calling the SDK', async (_label, args) => {
+    const result = await callTool(registerMediaPlayTool, 'media-play', args);
+
+    expect(result.isError).toBe(true);
+    expect(JSON.parse(result.content[0].text ?? '').error).toContain('exactly one media source');
+    expect(sdkCall).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [0, 1, 'portrait'],
+    [1, 3, 'landscape-left'],
+    [2, 2, 'portrait upside-down'],
+    [3, 4, 'landscape-right'],
+  ])('rotate-device maps MCP orientation %i to SDK orientation %i (%s)', async (mcp, sdk) => {
+    sdkCall.mockResolvedValueOnce(undefined satisfies SdkResult<Sdk['instances']['rotate']>);
+
+    const result = await callTool(registerRotateDeviceTool, 'rotate-device', { instanceId: 'i-o', orientation: mcp });
+
+    expect(result.isError).toBeUndefined();
+    expect(sdkCall).toHaveBeenCalledTimes(1);
+    const [method, request] = sdkCall.mock.calls[0];
+    expect(method).toBe('client.instances.rotate');
+    expect(request).toEqual({ instanceId: 'i-o', orientation: sdk });
+    const wire = await sendThroughSdk((client) => client.instances.rotate(request));
+    expect(wire.body).toEqual({ orientation: sdk });
+  });
+
+  it('set-peripherals flattens the data beside the trusted instanceId', async () => {
+    const applied = { temperature: 25 } satisfies SdkResult<Sdk['instances']['setPeripherals']>;
+    sdkCall.mockResolvedValueOnce(applied);
+
+    const result = await callTool(registerSetPeripheralsTool, 'set-peripherals', {
+      instanceId: 'i-p',
+      peripherals: { temperature: 25, instanceId: 'wrong-target' },
+    });
+
+    expect(JSON.parse(result.content[0].text ?? '')).toEqual(applied);
+    expect(sdkCall).toHaveBeenCalledTimes(1);
+    const [method, request] = sdkCall.mock.calls[0];
+    expect(method).toBe('client.instances.setPeripherals');
+    expect(request).toEqual({ instanceId: 'i-p', temperature: 25 });
+    const wire = await sendThroughSdk((client) => client.instances.setPeripherals(request), applied);
+    expect(wire.url.pathname).toBe('/api/v3/instances/i-p/peripherals');
+    expect(wire.body).toEqual({ temperature: 25 });
+  });
+
+  it('create-interconnect sends projectId and the eth protocol and returns the SDK interconnect', async () => {
+    sdkCall.mockResolvedValueOnce(interconnectFixture);
+
+    const result = await callTool(registerCreateInterconnectTool, 'create-interconnect', {
+      name: 'ic',
+      protocol: 'eth',
+      project: 'p-1',
+      type: 'hub',
+      interfaces: [{ deviceId: 'd-1', interfaceId: 'if-1' }],
+    });
+
+    expect(JSON.parse(result.content[0].text ?? '')).toEqual(JSON.parse(JSON.stringify(interconnectFixture)));
+    const [, request] = sdkCall.mock.calls[0];
+    const wire = await sendThroughSdk((client) => client.interconnects.create(request), interconnectFixture);
+    expect(wire.body).toEqual({
+      name: 'ic',
+      type: 'hub',
+      interfaces: [{ deviceId: 'd-1', interfaceId: 'if-1' }],
+      projectId: 'p-1',
+      protocol: 'eth',
+    });
+  });
+
+  it('list-images filters by projectId', async () => {
+    const page = { results: [], count: 0, total: 0, limit: 10, offset: 0, hasMore: false } satisfies SdkResult<
+      Sdk['images']['list']
+    >;
+    sdkCall.mockResolvedValueOnce(page);
+
+    await callTool(registerListImagesTool, 'list-images', { project: 'p-1', limit: 10 });
+
+    const [method, request] = sdkCall.mock.calls[0];
+    expect(method).toBe('client.images.list');
+    expect(request).toEqual({ projectId: 'p-1', limit: 10 });
+    const wire = await sendThroughSdk((client) => client.images.list(request), page);
+    expect(Object.fromEntries(wire.url.searchParams)).toEqual({ projectId: 'p-1', limit: '10' });
+  });
+
+  it('list-interconnects filters by projectId and keeps the comma-separated protocol filter', async () => {
+    const page = { results: [], count: 0, total: 0, limit: 10, offset: 0, hasMore: false } satisfies SdkResult<
+      Sdk['interconnects']['list']
+    >;
+    sdkCall.mockResolvedValueOnce(page);
+
+    await callTool(registerListInterconnectsTool, 'list-interconnects', { project: 'p-1', protocol: 'eth,uart' });
+
+    const [method, request] = sdkCall.mock.calls[0];
+    expect(method).toBe('client.interconnects.list');
+    expect(request).toEqual({ projectId: 'p-1', protocol: 'eth,uart' });
+    const wire = await sendThroughSdk((client) => client.interconnects.list(request), page);
+    expect(Object.fromEntries(wire.url.searchParams)).toEqual({ projectId: 'p-1', protocol: 'eth,uart' });
+  });
+
+  it('update-interconnect sends projectId and protocol without the removed id/status fields', async () => {
+    sdkCall.mockResolvedValueOnce(interconnectFixture);
+
+    await callTool(registerUpdateInterconnectTool, 'update-interconnect', {
+      interconnectId: 'ic-1',
+      name: 'ic',
+      interfaces: [{ deviceId: 'd-1', interfaceId: 'if-1' }],
+      project: 'p-1',
+      protocol: 'uart',
+    });
+
+    const [method, request] = sdkCall.mock.calls[0];
+    expect(method).toBe('client.interconnects.update');
+    expect(request).toEqual({
+      interconnectId: 'ic-1',
+      name: 'ic',
+      interfaces: [{ deviceId: 'd-1', interfaceId: 'if-1' }],
+      projectId: 'p-1',
+      protocol: 'uart',
+    });
+    const wire = await sendThroughSdk((client) => client.interconnects.update(request), interconnectFixture);
+    expect(wire.url.pathname).toBe('/api/v3/interconnects/ic-1');
+    expect(wire.body).toEqual({
+      name: 'ic',
+      interfaces: [{ deviceId: 'd-1', interfaceId: 'if-1' }],
+      projectId: 'p-1',
+      protocol: 'uart',
+    });
+  });
+
+  it('create-image sends projectId/instanceId and uploads the local file bytes', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'corellium-mcp-test-'));
+    const file = path.join(dir, 'words.txt');
+    fs.writeFileSync(file, 'alpha\nbeta\n');
+    const image = { id: 'img-1', status: 'uploading', name: 'words', type: 'mast-wordlist' } satisfies SdkResult<
+      Sdk['images']['create']
+    >;
+    sdkCall.mockResolvedValueOnce(image);
+    sdkCall.mockResolvedValueOnce({ ...image, status: 'ready' } satisfies SdkResult<Sdk['images']['uploadData']>);
+
+    try {
+      const result = await callTool(registerCreateImageTool, 'create-image', {
+        type: 'mast-wordlist',
+        encoding: 'plain',
+        name: 'words',
+        file,
+        encapsulated: false,
+        project: 'p-1',
+        instance: 'i-1',
+      });
+
+      expect(result.isError).toBeUndefined();
+      expect(sdkCall).toHaveBeenCalledTimes(2);
+      const [[createMethod, createRequest], [uploadMethod, uploadRequest]] = sdkCall.mock.calls;
+      expect(createMethod).toBe('client.images.create');
+      expect(createRequest).toEqual({
+        type: 'mast-wordlist',
+        encoding: 'plain',
+        name: 'words',
+        encapsulated: false,
+        projectId: 'p-1',
+        instanceId: 'i-1',
+      });
+      const wire = await sendThroughSdk((client) => client.images.create(createRequest), image);
+      expect(wire.body).toEqual(createRequest);
+      expect(uploadMethod).toBe('client.images.uploadData');
+      expect(uploadRequest.imageId).toBe('img-1');
+      expect(await (uploadRequest.file as Blob).text()).toBe('alpha\nbeta\n');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('upgrade-device maps os to osVersion and returns the SDK upgrade response', async () => {
+    const upgrading = { id: 'i-u', state: 'updating' } satisfies SdkResult<Sdk['instances']['upgrade']>;
+    sdkCall.mockResolvedValueOnce(upgrading);
+
+    const result = await callTool(registerUpgradeDeviceTool, 'upgrade-device', {
+      instanceId: 'i-u',
+      os: '18.0',
+      osBuild: 'build-1',
+    });
+
+    expect(JSON.parse(result.content[0].text ?? '')).toEqual(upgrading);
+    const [method, request] = sdkCall.mock.calls[0];
+    expect(method).toBe('client.instances.upgrade');
+    expect(request).toEqual({ instanceId: 'i-u', osVersion: '18.0', osBuild: 'build-1' });
+    const wire = await sendThroughSdk((client) => client.instances.upgrade(request), upgrading);
+    expect(wire.body).toEqual({ osVersion: '18.0', osBuild: 'build-1' });
+  });
+
+  it('no longer advertises inputs the SDK removed', () => {
+    registerInstallFirmwareTool(fakeServer);
+    registerUpgradeDeviceTool(fakeServer);
+    registerUpdateInterconnectTool(fakeServer);
+    const inputs = (tool: string) => Object.keys(registeredMeta.get(tool)?.inputSchema as Record<string, unknown>);
+
+    expect(inputs('install-firmware')).toEqual(['imageId']);
+    expect(inputs('upgrade-device')).not.toContain('imageId');
+    expect(inputs('update-interconnect')).not.toContain('id');
+    expect(inputs('update-interconnect')).not.toContain('status');
+  });
+
+  it('download-matrix-test-results requests JSON and skips the disk write over HTTP', async () => {
+    httpMode = true;
+    const writeFile = vi.spyOn(fs, 'writeFileSync');
+    // Declared `string`, but the generated client returns parsed JSON for a JSON response.
+    const report = { assessment: 'a-1', findings: [{ id: 'f-1' }] };
+    sdkCall.mockResolvedValueOnce(report);
+
+    try {
+      const result = await callTool(registerDownloadMatrixTestResultsTool, 'download-matrix-test-results', {
+        instanceId: 'i-a',
+        assessmentId: 'a-1',
+      });
+
+      expect(sdkCall).toHaveBeenCalledWith('client.matrix.assessments.downloadReport', {
+        instanceId: 'i-a',
+        assessmentId: 'a-1',
+        format: AssessmentFormat.Json,
+      } satisfies SdkRequest<Sdk['matrix']['assessments']['downloadReport']>);
+      expect(JSON.parse(result.content[0].text ?? '')).toEqual(report);
+      expect(writeFile).not.toHaveBeenCalled();
+    } finally {
+      writeFile.mockRestore();
+    }
+  });
+});
+
+describe('send-message SMS body', () => {
+  const args = { instanceId: 'i-sms', number: '+15551234567', text: 'hello' };
+
+  it('sends the source number and text as the SDK SMS body and acknowledges', async () => {
+    sdkCall.mockResolvedValueOnce(undefined satisfies SdkResult<Sdk['instances']['injectMessage']>);
+
+    const result = await callTool(registerSendMessageTool, 'send-message', args);
+
+    expect(result.isError).toBeUndefined();
+    expect(result.content).toEqual([{ type: 'text', text: '{"success":true}' }]);
+    expect(sdkCall).toHaveBeenCalledTimes(1);
+    const [method, request] = sdkCall.mock.calls[0];
+    expect(method).toBe('client.instances.injectMessage');
+    expect(request).toEqual({
+      instanceId: 'i-sms',
+      messageBody: { number: '+15551234567', message: 'hello' },
+    } satisfies SdkRequest<Sdk['instances']['injectMessage']>);
+    const wire = await sendThroughSdk((client) => client.instances.injectMessage(request));
+    expect(wire.method).toBe('POST');
+    expect(wire.url.pathname).toBe('/api/v3/instances/i-sms/message');
+    expect(wire.body).toEqual({ number: '+15551234567', message: 'hello' });
+  });
+
+  it('reports an API rejection with its status and body, not success', async () => {
+    sdkCall.mockRejectedValueOnce(
+      new ResponseError(new Response('{"error":"denied"}', { status: 403, statusText: 'Forbidden' })),
+    );
+
+    const result = await callTool(registerSendMessageTool, 'send-message', args);
+
+    expect(sdkCall).toHaveBeenCalledTimes(1);
+    expect(result.isError).toBe(true);
+    expect(JSON.parse(result.content[0].text ?? '')).toEqual({
+      error: 'HTTP 403 Forbidden',
+      status: 403,
+      details: { error: 'denied' },
+    });
+  });
+
+  it('advertises number as a required source phone number beside text', () => {
+    registerSendMessageTool(fakeServer);
+    const shape = registeredMeta.get('send-message')?.inputSchema as z.ZodRawShape;
+    expect(Object.keys(shape)).toEqual(['instanceId', 'number', 'text']);
+    expect(shape.number.description).toMatch(/source phone number/i);
+
+    const schema = z.object(shape);
+    const missing = schema.safeParse({ instanceId: 'i-sms', text: 'hello' });
+    expect(missing.success).toBe(false);
+    expect(missing.error?.issues.map((issue) => issue.path)).toEqual([['number']]);
+    expect(schema.safeParse(args).success).toBe(true);
+  });
+});
+
+describe('set-gpio group mapping', () => {
+  it('sends the public switch group as the wire switch field', async () => {
+    const sw = { bitCount: 1, banks: [[1]] };
+    const state = { _switch: sw } satisfies SdkResult<Sdk['instances']['setGpios']>;
+    sdkCall.mockResolvedValueOnce(state);
+
+    const result = await callTool(registerSetGpioTool, 'set-gpio', { instanceId: 'i-g', gpios: { switch: sw } });
+
+    expect(result.isError).toBeUndefined();
+    expect(JSON.parse(result.content[0].text ?? '')).toEqual(state);
+    expect(sdkCall).toHaveBeenCalledTimes(1);
+    const [method, request] = sdkCall.mock.calls[0];
+    expect(method).toBe('client.instances.setGpios');
+    expect(request).toEqual({ instanceId: 'i-g', _switch: sw } satisfies SdkRequest<Sdk['instances']['setGpios']>);
+    const wire = await sendThroughSdk((client) => client.instances.setGpios(request), { switch: sw });
+    expect(wire.method).toBe('PUT');
+    expect(wire.url.pathname).toBe('/api/v3/instances/i-g/gpios');
+    expect(wire.body).toEqual({ switch: sw });
+  });
+
+  it('maps led, button and switch together and ignores a nested instanceId', async () => {
+    const led = { bitCount: 1, banks: [[1]] };
+    const button = { bitCount: 2, banks: [[0, 1]] };
+    const sw = { bitCount: 1, banks: [[0], [1]] };
+    const state = { led, button, _switch: sw } satisfies SdkResult<Sdk['instances']['setGpios']>;
+    sdkCall.mockResolvedValueOnce(state);
+
+    const result = await callTool(registerSetGpioTool, 'set-gpio', {
+      instanceId: 'i-g',
+      gpios: { led, button, switch: sw, instanceId: 'wrong-target' },
+    });
+
+    expect(JSON.parse(result.content[0].text ?? '')).toEqual(state);
+    const [, request] = sdkCall.mock.calls[0];
+    expect(request).toEqual({ instanceId: 'i-g', led, button, _switch: sw } satisfies SdkRequest<
+      Sdk['instances']['setGpios']
+    >);
+    const wire = await sendThroughSdk((client) => client.instances.setGpios(request), { led, button, switch: sw });
+    expect(wire.url.pathname).toBe('/api/v3/instances/i-g/gpios');
+    expect(wire.body).toEqual({ led, button, switch: sw });
+  });
+});
+
+describe('send-input events', () => {
+  type InputEvents = SdkRequest<Sdk['instances']['sendInput']>['instanceInputBody'];
+
+  async function sendEvents(events: InputEvents, eta: SdkResult<Sdk['instances']['sendInput']>) {
+    sdkCall.mockResolvedValueOnce(eta);
+
+    const result = await callTool(registerSendInputTool, 'send-input', { instanceId: 'i-in', events });
+
+    expect(result.isError).toBeUndefined();
+    expect(JSON.parse(result.content[0].text ?? '')).toEqual(eta);
+    expect(sdkCall).toHaveBeenCalledTimes(1);
+    const [method, request] = sdkCall.mock.calls[0];
+    expect(method).toBe('client.instances.sendInput');
+    expect(request).toEqual({ instanceId: 'i-in', instanceInputBody: events });
+    const wire = await sendThroughSdk((client) => client.instances.sendInput(request), eta);
+    expect(wire.method).toBe('POST');
+    expect(wire.url.pathname).toBe('/api/v3/instances/i-in/input');
+    return wire.body;
+  }
+
+  it('sends a normalized press and a delayed release with positions and waits unchanged', async () => {
+    const events: InputEvents = [
+      { position: [[5000, 5000]], buttons: ['finger'], normalized: true, wait: 0 },
+      { buttons: [], wait: 250 },
+    ];
+
+    const body = await sendEvents(events, { eta: 250 });
+    expect(body).toStrictEqual(events);
+    expect(body.some((event: Record<string, unknown>) => 'duration' in event)).toBe(false);
+  });
+
+  it('sends a complete curve event with its wait and duration', async () => {
+    const events: InputEvents = [
+      {
+        start: [[1000, 1000]],
+        end: [[9000, 9000]],
+        startButtons: ['finger'],
+        endButtons: [],
+        normalized: true,
+        wait: 10,
+        duration: 200,
+      },
+    ];
+
+    expect(await sendEvents(events, { eta: 210 })).toStrictEqual(events);
+  });
+});
+
+describe('tool descriptions are plain prose', () => {
+  const described: Array<[string, (server: never) => void]> = [
+    ['create-device', registerCreateDeviceTool],
+    ['get-device-status', registerGetDeviceStatusTool],
+    ['list-apps', registerListAppsTool],
+    ['list-supported-devices', registerListSupportedDevicesTool],
+    ['list-supported-firmwares', registerListSupportedFirmwaresTool],
+    ['run-app', registerRunAppTool],
+    ['send-input', registerSendInputTool],
+    ['start-assessment-monitoring', registerStartAssessmentMonitoringTool],
+    ['unlock-device', registerUnlockDeviceTool],
+    ['upload-file', registerUploadFileTool],
+    ['create-assessment', registerCreateAssessmentTool],
+  ];
+  const descriptionOf = (tool: string, register: (server: never) => void) => {
+    register(fakeServer);
+    return String(registeredMeta.get(tool)?.description);
+  };
+
+  it.each(described)('%s has no headings or bullet lists', (tool, register) => {
+    const description = descriptionOf(tool, register);
+    expect(description).not.toMatch(/^\s*#/m);
+    expect(description).not.toMatch(/^\s*[-*•] /m);
+  });
+
+  it('keeps the readiness, rooting and MATRIX cross-references', () => {
+    expect(descriptionOf('create-device', registerCreateDeviceTool)).toContain('patches: ["jailbroken"]');
+    expect(descriptionOf('create-device', registerCreateDeviceTool)).toContain("'get-app-install-status'");
+    expect(descriptionOf('list-supported-firmwares', registerListSupportedFirmwaresTool)).toContain(
+      'Filter for rooted: true',
+    );
+    expect(descriptionOf('create-assessment', registerCreateAssessmentTool)).toContain("'run-matrix-test'");
+    expect(descriptionOf('start-assessment-monitoring', registerStartAssessmentMonitoringTool)).toContain(
+      "'send-input'",
+    );
+  });
+
+  it('send-input states the SDK coordinate scale and timing rules', () => {
+    const description = descriptionOf('send-input', registerSendInputTool);
+    expect(description).toContain('0 to 10000');
+    expect(description).not.toContain('0..1');
+    expect(description).toContain("'wait' is the number of milliseconds to pause before that event runs");
+    expect(description).toContain('it applies only to a complete curve event');
+    expect(description).toContain('cannot hold a press');
+    for (const tool of ['get-app-install-status', 'start-assessment-monitoring', 'stop-assessment-monitoring']) {
+      expect(description).toContain(`'${tool}'`);
+    }
+    const events = (registeredMeta.get('send-input')?.inputSchema as z.ZodRawShape).events;
+    expect(events.description).toContain('A tap is a press then a release');
+    expect(events.description).toContain('"duration" belongs only to a curve event');
   });
 });

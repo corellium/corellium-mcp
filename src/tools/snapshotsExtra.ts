@@ -78,10 +78,7 @@ export function registerPatchSnapshotTool(server: McpServer) {
         openWorldHint: false,
       },
     },
-    async (
-      { instanceId, snapshotId, name }: { instanceId: string; snapshotId: string; name: string },
-      extra,
-    ) => {
+    async ({ instanceId, snapshotId, name }: { instanceId: string; snapshotId: string; name: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
         const result = await client.snapshots.patch({ instanceId, snapshotId, name });
@@ -228,7 +225,7 @@ export function registerGetSharedSnapshotsTool(server: McpServer) {
     'get-shared-snapshots',
     {
       title: 'Get Shared Snapshots',
-      description: "List snapshots that have been shared with the authenticated user.",
+      description: 'List snapshots that have been shared with the authenticated user.',
       inputSchema: {},
       annotations: {
         readOnlyHint: true,

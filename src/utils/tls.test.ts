@@ -8,7 +8,9 @@ function listening(handler: Parameters<typeof createServer>[1]): Promise<{ serve
   const server = createServer(handler);
   server.listen(0, '127.0.0.1');
   return new Promise((resolve) => {
-    server.once('listening', () => resolve({ server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` }));
+    server.once('listening', () =>
+      resolve({ server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` }),
+    );
   });
 }
 

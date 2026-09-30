@@ -1,4 +1,3 @@
-import type { MessageBody } from '@corellium/sdk';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { getClientFromExtra } from '../utils/getClientFromExtra';
@@ -9,9 +8,11 @@ export function registerSendMessageTool(server: McpServer) {
     'send-message',
     {
       title: 'Send Message',
-      description: 'Send a text message to a device.',
+      description:
+        'Send an SMS text message to a device. The message appears to come from the given source phone number.',
       inputSchema: {
         instanceId: z.string().describe('The instance ID of the device to send a message to.'),
+        number: z.string().describe('Source phone number the message appears to come from.'),
         text: z.string().describe('The message text to send to the device.'),
       },
       annotations: {
@@ -21,13 +22,10 @@ export function registerSendMessageTool(server: McpServer) {
         openWorldHint: false,
       },
     },
-    async ({ instanceId, text }: { instanceId: string; text: string }, extra) => {
+    async ({ instanceId, number, text }: { instanceId: string; number: string; text: string }, extra) => {
       try {
         const client = getClientFromExtra(extra);
-        await client.instances.injectMessage({
-          instanceId,
-          messageBody: { message: text } as MessageBody,
-        });
+        await client.instances.injectMessage({ instanceId, messageBody: { number, message: text } });
         return toolSuccess({ success: true });
       } catch (error) {
         return toolError(error);
