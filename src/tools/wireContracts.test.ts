@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import http from 'node:http';
+import { syncBuiltinESMExports } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { ImageEncoding, ImageType } from '@corellium/sdk';
+import { ImageEncoding, ImageType, InterconnectProtocol } from '@corellium/sdk';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
@@ -163,6 +164,9 @@ async function connect(stdioHost: string): Promise<void> {
     tools.registerMediaPlayTool,
     tools.registerRotateDeviceTool,
     tools.registerDownloadMatrixTestResultsTool,
+    tools.registerInstallFirmwareTool,
+    tools.registerCreateInterconnectTool,
+    tools.registerUpgradeDeviceTool,
   ]) {
     register(server);
   }
@@ -193,6 +197,14 @@ async function callJson(name: string, args: Record<string, unknown>) {
   return { isError, body: JSON.parse(text) };
 }
 
+// Tools import openAsBlob by name, which reads the builtin's ESM export rather than the fs
+// object. Re-sync after spying so the tool sees the spy; afterEach re-syncs after restore.
+function spyOnOpenAsBlob() {
+  const spy = vi.spyOn(fs, 'openAsBlob');
+  syncBuiltinESMExports();
+  return spy;
+}
+
 beforeEach(() => {
   auth = undefined;
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'corellium-mcp-contract-'));
@@ -205,7 +217,9 @@ afterEach(async () => {
   await Promise.all(stopped.map((f) => f.stop()));
   vi.useRealTimers();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  syncBuiltinESMExports();
   fs.rmSync(tmpDir, { recursive: true, force: true });
   // Fail closed: every request the tools made must have matched a declared route.
   expect(stopped.flatMap((f) => f.unmatched)).toEqual([]);
@@ -453,6 +467,8 @@ describe('create-device sends the typed creation body', () => {
 
 describe('create-image creates metadata, then uploads the local file', () => {
   it('sends JSON metadata and the exact file bytes as multipart form data', async () => {
+    // Positive control: the spy sees the tool's local read, so "never called" below means something.
+    const openAsBlob = spyOnOpenAsBlob();
     const api = await fixture();
     const image = { id: 'img-1', name: 'words', type: 'mast-wordlist', status: 'uploading' };
     api.route('POST', '/api/v3/images', STDIO_TOKEN, { status: 200, json: image });
@@ -474,6 +490,7 @@ describe('create-image creates metadata, then uploads the local file', () => {
       instance: 'i-1',
     });
 
+    expect(openAsBlob).toHaveBeenCalledExactlyOnceWith(file);
     const [metadata, upload] = api.requests;
     expect(metadata.contentType).toBe('application/json');
     // The caller's local path is never sent as the server-side fullPath.
@@ -506,10 +523,13 @@ describe('create-image creates metadata, then uploads the local file', () => {
     });
   });
 
-  it('rejects an unknown type or encoding before any request', async () => {
+  it('rejects an unknown type or encoding before any request or file read', async () => {
     const api = await fixture();
     await connect(api.url);
-    const base = { type: 'mast-wordlist', encoding: 'plain', name: 'w', file: '/nonexistent', instance: 'i-1' };
+    const openAsBlob = spyOnOpenAsBlob();
+    const file = path.join(tmpDir, 'words.txt');
+    fs.writeFileSync(file, 'alpha\n');
+    const base = { type: 'mast-wordlist', encoding: 'plain', name: 'w', file, instance: 'i-1' };
 
     for (const bad of [{ type: 'wordlist' }, { encoding: 'zip' }]) {
       const result = await call('create-image', { ...base, ...bad });
@@ -517,12 +537,14 @@ describe('create-image creates metadata, then uploads the local file', () => {
       expect(result.text).toContain('Input validation error');
     }
     expect(api.requests).toEqual([]);
+    expect(openAsBlob).not.toHaveBeenCalled();
   });
 
-  it('is disabled over HTTP without contacting the API', async () => {
+  it('is disabled over HTTP without reading the file or contacting the API', async () => {
     const api = await fixture();
     await connect(api.url);
     asTenant('http-token', api.url);
+    const openAsBlob = spyOnOpenAsBlob();
     const file = path.join(tmpDir, 'words.txt');
     fs.writeFileSync(file, 'alpha\n');
 
@@ -536,14 +558,24 @@ describe('create-image creates metadata, then uploads the local file', () => {
 
     expect(result.isError).toBe(true);
     expect(result.body.error).toContain('create-image accesses the server');
+    expect(result.body.error).toContain('Use stdio mode');
     expect(api.requests).toEqual([]);
+    expect(openAsBlob).not.toHaveBeenCalled();
   });
 });
 
 describe('set-peripherals validates and flattens the peripheral fields', () => {
   it('sends only the given fields, including zero values, beside the trusted instance', async () => {
     const api = await fixture();
-    const peripherals = { temperature: 0, orientation: [0, 0, 1], acOnline: 0, batteryStatus: 'charging' };
+    const peripherals = {
+      temperature: 0,
+      orientation: [0, 0, 1],
+      acOnline: 0,
+      batteryStatus: 'charging',
+      gpsLat: 0,
+      batteryCapacity: 0,
+      acceleration: [0, 9.81, 0],
+    };
     api.route('PUT', '/api/v3/instances/i-1/peripherals', STDIO_TOKEN, { status: 200, json: peripherals });
     await connect(api.url);
 
@@ -576,15 +608,19 @@ describe('set-peripherals validates and flattens the peripheral fields', () => {
 });
 
 describe('void and error responses through the shared serializer', () => {
-  it('reports a real 204 media-play as accepted', async () => {
+  it('reports a real 204 media-play as accepted for either source', async () => {
     const api = await fixture();
     api.route('POST', '/api/v3/instances/i-1/media/play', STDIO_TOKEN, { status: 204 });
     await connect(api.url);
 
-    const result = await call('media-play', { instanceId: 'i-1', url: 'https://media.example/a.mp4' });
-
-    expect(result).toEqual({ isError: false, text: '{"success":true}' });
-    expect(JSON.parse(api.requests[0].body.toString())).toEqual({ url: 'https://media.example/a.mp4' });
+    for (const source of [{ url: 'https://media.example/a.mp4' }, { imageId: 'image-1' }]) {
+      const result = await call('media-play', { instanceId: 'i-1', ...source });
+      expect(result, JSON.stringify(source)).toEqual({ isError: false, text: '{"success":true}' });
+    }
+    expect(api.requests.map((r) => JSON.parse(r.body.toString()))).toEqual([
+      { url: 'https://media.example/a.mp4' },
+      { imageId: 'image-1' },
+    ]);
   });
 
   it('keeps the status and body of a real 400 media-play failure', async () => {
@@ -631,7 +667,7 @@ describe('download-matrix-test-results decodes the JSON report', () => {
     const api = await fixture();
     api.route('GET', reportUrl, STDIO_TOKEN, { status: 200, json: report });
     await connect(api.url);
-    globalThis.__basedir = path.join(tmpDir, 'dist');
+    vi.stubGlobal('__basedir', path.join(tmpDir, 'dist'));
 
     const result = await callJson('download-matrix-test-results', { instanceId: 'i-1', assessmentId: 'a-1' });
 
@@ -645,12 +681,49 @@ describe('download-matrix-test-results decodes the JSON report', () => {
     api.route('GET', reportUrl, 'http-token', { status: 200, json: report });
     await connect(api.url);
     asTenant('http-token', api.url);
-    globalThis.__basedir = path.join(tmpDir, 'dist');
+    vi.stubGlobal('__basedir', path.join(tmpDir, 'dist'));
 
     const result = await callJson('download-matrix-test-results', { instanceId: 'i-1', assessmentId: 'a-1' });
 
     expect(result).toEqual({ isError: false, body: report });
     expect(fs.existsSync(path.join(tmpDir, 'matrix_results'))).toBe(false);
+  });
+});
+
+describe('install-firmware installs an uploaded fw image', () => {
+  it('sends only the imageId and returns the API task', async () => {
+    const api = await fixture();
+    api.route('POST', '/api/v3/images/install-firmware', 'http-token', { status: 201, json: { taskId: 'task-1' } });
+    await connect(api.url);
+    asTenant('http-token', api.url);
+
+    const result = await callJson('install-firmware', { imageId: 'image-1' });
+
+    const [request] = api.requests;
+    expect(request.authorization).toBe('Bearer http-token');
+    expect(request.contentType).toBe('application/json');
+    expect(JSON.parse(request.body.toString())).toEqual({ imageId: 'image-1' });
+    expect(result).toEqual({ isError: false, body: { taskId: 'task-1' } });
+  });
+});
+
+describe('create-interconnect validates the SDK protocol', () => {
+  it('rejects an unknown protocol before any request', async () => {
+    const api = await fixture();
+    await connect(api.url);
+
+    const result = await call('create-interconnect', {
+      name: 'ic',
+      protocol: 'bogus',
+      project: 'p-1',
+      type: 'hub',
+      interfaces: [{ deviceId: 'd-1', interfaceId: 'if-1' }],
+    });
+
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain('Input validation error');
+    expect(result.text).toContain('protocol');
+    expect(api.requests).toEqual([]);
   });
 });
 
@@ -675,6 +748,9 @@ describe('tools/list exposes the changed input schemas', () => {
         orientation: { type: 'array', items: { type: 'number' } },
       },
     });
+    expect(schema('create-interconnect').protocol).toMatchObject({ enum: Object.values(InterconnectProtocol) });
+    expect(Object.keys(schema('install-firmware'))).toEqual(['imageId']);
+    expect(Object.keys(schema('upgrade-device'))).toEqual(['instanceId', 'os', 'osBuild']);
     expect(tools.find((t) => t.name === 'list-supported-firmwares')?.annotations).toMatchObject({
       readOnlyHint: true,
       openWorldHint: false,
