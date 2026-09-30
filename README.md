@@ -256,7 +256,7 @@ Authorization: Bearer <your-api-key>
 | `get-device-status` | Get the current state of a device (on/off/creating/etc.) |
 | `delete-device` | Delete a virtual device |
 | `update-device` | Update device name or properties |
-| `list-supported-devices` | List all supported device models |
+| `list-supported-devices` | List the device models visible to the caller; optional `type` filters by exact server model type (e.g. `ios`, `android`, `iot`) |
 | `list-supported-firmwares` | List available firmware versions for a device model |
 
 ### Device Lifecycle

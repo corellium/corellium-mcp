@@ -17,6 +17,7 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `set-gpio` input schema now matches the API's structured GPIO shape (`{ <name>: { bitCount, banks } }`) instead of a flat `{ pin: value }` map that the API rejected.
 - Invalid or expired Bearer tokens now return HTTP `401` (with a `WWW-Authenticate` challenge) in HTTP mode instead of `500`.
 - The `list-supported-firmwares` results are no longer silently filtered to a hardcoded set of iOS build IDs.
+- `list-supported-devices` no longer requires `type` to be `ios` or `android`. Omit `type` to list every model visible to the caller; pass any string to filter by the exact server-reported model type (e.g. `iot`). Existing `ios`/`android` calls are unchanged.
 
 ### Security
 
